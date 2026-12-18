@@ -13,6 +13,7 @@ from datetime import datetime
 from functools import lru_cache
 from threading import Lock
 
+import os
 import logging
 import re
 import tempfile
@@ -152,6 +153,10 @@ class OCRUnavailable(RuntimeError):
 
 @lru_cache(maxsize=1)
 def _local_reader():
+    if os.getenv("VERA_HOSTED") == "1" or os.getenv("VERCEL") == "1":
+        from rapidocr import RapidOCR
+        return RapidOCR(params={"EngineConfig.onnxruntime.intra_op_num_threads": 2,
+                                "EngineConfig.onnxruntime.inter_op_num_threads": 1})
     from rapidocr_onnxruntime import RapidOCR
     return RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
 
@@ -163,7 +168,12 @@ def extract_text(image_path: str) -> tuple[str, float]:
     """Use the packaged local reader, preserving older optional OCR backends."""
     try:
         with _reader_lock:
-            rows, _ = _local_reader()(image_path)
+            output = _local_reader()(image_path)
+            if hasattr(output, "txts"):
+                if not output.txts:
+                    return "", 0.0
+                return "\n".join(output.txts), sum(output.scores) / len(output.scores)
+            rows, _ = output
         if not rows:
             return "", 0.0
         return "\n".join(row[1] for row in rows), sum(row[2] for row in rows) / len(rows)

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { getCaseDetail, getCases, screenDocument } from './api';
+import { hosted, getCaseDetail, getCases, screenDocument } from './api';
 
 /* ==========================================================================
    VERIFY.IN — Stitch Neobrutal Implementation
@@ -324,7 +324,7 @@ function UploadScreen({ onResult }) {
                     UPLOAD DOCUMENT
                   </h2>
                   <p className="text-body-lg" style={{ color: 'var(--on-secondary-container)', maxWidth: 360 }}>
-                    Drag & drop identity files here or click to browse.<br />Supported: .JPG, .PNG, .PDF
+                    Drag & drop identity files here or click to browse.<br />{hosted ? 'JPEG, PNG or single-page PDF · 4 MiB maximum' : 'Supported: .JPG, .PNG, .PDF'}
                   </p>
                 </div>
                 <button className="btn-secondary" style={{ marginTop: 8 }}>
@@ -424,7 +424,7 @@ function UploadScreen({ onResult }) {
             <div style={{ flex: 1 }}>
               <div className="text-label" style={{ marginBottom: 4 }}>Security Notice</div>
               <p className="text-body-md" style={{ color: 'var(--on-surface-variant)', textTransform: 'none' }}>
-                All processing happens locally on this device. No image data is sent to any external server.
+                {hosted ? 'Your upload is processed on the VERA server. Only the case summary is saved in this browser tab.' : 'All processing happens locally on this device. No image data is sent to any external server.'}
               </p>
             </div>
           </div>
@@ -680,6 +680,16 @@ function RiskScoreGuideCard({ currentScore }) {
 
 function ResultsScreen({ result, previewSrc, onBack }) {
   const { overall_risk_score, risk_level, module_results, case_id, timestamp } = result;
+  if (result.summary_only) {
+    return <section className="vera-card" style={{ padding: 24 }}>
+      <h1>Screening summary</h1>
+      <p>{docLabelHuman(result.document_type)} · {fmtTime(timestamp)}</p>
+      <p>{riskLabel(risk_level)} · Risk score {result.risk_score}/100</p>
+      <p>Case {case_id}</p>
+      <p>Only this summary is kept in this browser tab.</p>
+      <button className="btn-secondary" onClick={onBack}>Back to upload</button>
+    </section>;
+  }
   if (risk_level === 'RESCREEN') {
     return <div className="vera-card" style={{ padding: 24 }}>
       <h1>Rescreen required</h1>
@@ -910,8 +920,8 @@ function ResultsScreen({ result, previewSrc, onBack }) {
                 ['Doc Type', docLabelHuman(ocr.detected_doc_type)],
                 ['Case ID', case_id?.slice(0, 8).toUpperCase() ?? '—'],
                 ['Scan Time', fmtTime(timestamp)],
-                ['Engine', <span key="engine"><span className="vera-anim-word" style={{ fontSize: 13, marginRight: 4 }}>VERA</span> v1.0 LOCAL</span>],
-                ['Status', 'OFFLINE'],
+                ['Engine', <span key="engine"><span className="vera-anim-word" style={{ fontSize: 13, marginRight: 4 }}>VERA</span> v1.0 {hosted ? 'HOSTED' : 'LOCAL'}</span>],
+                ['Status', hosted ? 'HOSTED' : 'OFFLINE'],
               ].map(([k, v]) => (
                 <div key={k} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px dashed #000', paddingBottom: 8, gap: 8 }}>
                   <span style={{ color: 'var(--on-surface-variant)', textTransform: 'uppercase', fontSize: 12, fontWeight: 800 }}>{k}</span>
@@ -977,7 +987,7 @@ function HistoryScreen({ cases, loading, onSelectCase }) {
         <div className="metric-card">
           <span className="metric-label">Total Docs Checked</span>
           <span className="metric-val">{total}</span>
-          <span className="metric-sub">SQLite log</span>
+          <span className="metric-sub">{hosted ? 'This browser tab' : 'SQLite log'}</span>
         </div>
         <div className="metric-card" style={{ background: flagged > 0 ? 'var(--error-container)' : 'var(--secondary-container)' }}>
           <span className="metric-label">Flagged Docs</span>
@@ -992,7 +1002,7 @@ function HistoryScreen({ cases, loading, onSelectCase }) {
         <div className="metric-card">
           <span className="metric-label">Avg Check Time</span>
           <span className="metric-val">1.4s</span>
-          <span className="metric-sub">Fully offline</span>
+          <span className="metric-sub">{hosted ? 'Hosted screening' : 'Fully offline'}</span>
         </div>
       </div>
 

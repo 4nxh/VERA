@@ -214,6 +214,7 @@ def analyze_tampering(image_path: str) -> dict[str, Any]:
     # Use PIL to encode as PNG — cv2.imencode treats arrays as BGR and would
     # re-swap channels, undoing the RGB conversion we applied above.
     pil_img = Image.fromarray(with_legend)
+    pil_img.thumbnail((900, 900), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
     pil_img.save(buf, format="PNG")
     ela_b64 = base64.b64encode(buf.getvalue()).decode("ascii")

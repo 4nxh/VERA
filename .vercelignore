@@ -1,0 +1,10 @@
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/.env*
+**/node_modules
+**/dist
+**/__pycache__
+backend/output
+backend/tests
+backend/sample_docs

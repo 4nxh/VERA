@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci --prefix frontend",
+  "buildCommand": "npm --prefix frontend run build -- --mode vercel",
+  "outputDirectory": "frontend/dist",
+  "functions": {
+    "api/vera.py": {
+      "maxDuration": 120,
+      "excludeFiles": "{frontend/**,backend/tests/**,backend/sample_docs/**,backend/mock_generator/**,backend/layout_extractor/**,backend/output/**,**/*.db,**/__pycache__/**}"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/vera?vera_route=:path*" }
+  ],
+  "headers": [
+    { "source": "/api/:path*", "headers": [{ "key": "Cache-Control", "value": "private, no-store" }] }
+  ]
+}

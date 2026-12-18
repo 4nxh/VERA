@@ -16,20 +16,25 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import math
 import shutil
 import tempfile
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Lock
 from typing import Annotated
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from sqlalchemy import func
 
-from .database import Base, SessionLocal, engine
-from .models import ScreeningCase
+HOSTED = os.getenv("VERA_HOSTED") == "1" or os.getenv("VERCEL") == "1"
+if not HOSTED:
+    from sqlalchemy import func
+    from .database import Base, SessionLocal, engine
+    from .models import ScreeningCase
 from .modules.checksum_validator import validate_document_number
 from .modules.document_verifier import verify_document
 from .modules.face_match import match_faces
@@ -47,7 +52,8 @@ logger = logging.getLogger(__name__)
 # Database bootstrap
 # ---------------------------------------------------------------------------
 
-Base.metadata.create_all(bind=engine)
+if not HOSTED:
+    Base.metadata.create_all(bind=engine)
 
 # ---------------------------------------------------------------------------
 # App + CORS
@@ -70,7 +76,7 @@ async def ocr_unavailable(request, exc):
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[] if HOSTED else ["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -91,6 +97,7 @@ _WEIGHT_FACE_MISMATCH = 10  # reserved — face match is a stub
 # ---------------------------------------------------------------------------
 
 _SCREENING_VERSION = 3
+_pdf_lock = Lock()
 _ALLOWED_SUFFIXES = {".jpg", ".jpeg", ".png", ".pdf"}
 
 
@@ -101,6 +108,30 @@ def _pdf_to_image(pdf_path: Path) -> Path:
     renderer.  Raises HTTPException(400) if neither can handle the file.
     """
     out = pdf_path.with_suffix(".jpg")
+    if HOSTED:
+        import pypdfium2 as pdfium
+        # PDFium is bundled as a wheel and its native API is not thread-safe.
+        with _pdf_lock:
+            try:
+                with pdfium.PdfDocument(str(pdf_path)) as document:
+                    if len(document) != 1:
+                        raise HTTPException(422, "Upload a single-page PDF.")
+                    page = document[0]
+                    width, height = page.get_size()
+                    if not all(math.isfinite(v) and v > 0 for v in (width, height)):
+                        raise ValueError("Invalid PDF dimensions")
+                    bitmap = page.render(scale=min(2.0, 1800 / max(width, height)))
+                    try:
+                        bitmap.to_pil().convert("RGB").save(out, "JPEG", quality=92)
+                    finally:
+                        bitmap.close()
+                return out
+            except HTTPException:
+                raise
+            except Exception as exc:
+                out.unlink(missing_ok=True)
+                raise HTTPException(422, "The PDF could not be rendered.") from exc
+
     # --- attempt 1: pdf2image (best quality, needs poppler) ---
     try:
         from pdf2image import convert_from_path  # type: ignore[import-untyped]
@@ -140,6 +171,8 @@ def _save_upload(upload: UploadFile) -> str:
     For PDFs: renders the first page to JPEG using _pdf_to_image.
     For images: validates the image and preserves the uploaded bytes.
     """
+    if HOSTED and upload.size is not None and upload.size > 4 * 1024 * 1024:
+        raise HTTPException(413, "Upload a file of 4 MiB or less.")
     suffix = Path(upload.filename or "document.jpg").suffix.lower()
     if suffix not in _ALLOWED_SUFFIXES:
         raise HTTPException(
@@ -167,9 +200,14 @@ def _save_upload(upload: UploadFile) -> str:
         with Image.open(tmp) as image:
             if image.format not in {"JPEG", "PNG"}:
                 raise ValueError("Unsupported image data")
+            if HOSTED and (image.width * image.height > 8_000_000 or max(image.size) > 8192):
+                raise HTTPException(413, "Resize the image to 8 megapixels or less and at most 8192 pixels per side.")
             image.verify()
         with Image.open(tmp) as image:
             image.load()  # Some JPEG decoders detect truncated pixels only during decoding.
+    except HTTPException:
+        tmp.unlink(missing_ok=True)
+        raise
     except Exception as exc:
         tmp.unlink(missing_ok=True)
         raise HTTPException(422, "Flagged upload: provide a readable JPEG, PNG or PDF document.") from exc
@@ -348,6 +386,8 @@ async def face_match_endpoint(
     selfie: Annotated[UploadFile, File(description="Live selfie image")],
 ):
     """Module 5 — Face match (stub; returns not-implemented response)."""
+    if HOSTED:
+        raise HTTPException(501, "Face matching is unavailable.")
     doc_path = _save_upload(document)
     selfie_path = _save_upload(selfie)
     try:
@@ -369,6 +409,9 @@ def screen_document(file: Annotated[UploadFile, File(description="JPEG or PNG do
     case_id = str(uuid.uuid4())
     timestamp = datetime.now(timezone.utc).isoformat()
     result.update({"case_id": case_id, "timestamp": timestamp})
+
+    if HOSTED:
+        return result
 
     with SessionLocal() as session:
         session.add(
@@ -395,6 +438,8 @@ def screen_document(file: Annotated[UploadFile, File(description="JPEG or PNG do
 @app.get("/api/cases", tags=["history"])
 def list_cases() -> list[dict]:
     """Return all past screenings in descending chronological order."""
+    if HOSTED:
+        raise HTTPException(404, "Hosted case summaries are kept in the browser tab.")
     with SessionLocal() as session:
         rows = (
             session.query(ScreeningCase.case_id, ScreeningCase.document_type, ScreeningCase.created_at,
@@ -418,6 +463,8 @@ def list_cases() -> list[dict]:
 @app.get("/api/cases/{case_id}", tags=["history"])
 def get_case(case_id: str) -> dict:
     """Return full detail for a single screening case."""
+    if HOSTED:
+        raise HTTPException(404, "Hosted case summaries are kept in the browser tab.")
     with SessionLocal() as session:
         row = session.get(ScreeningCase, case_id)
         if row is None:

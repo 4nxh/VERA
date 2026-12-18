@@ -1,4 +1,15 @@
-const API = 'http://localhost:8000/api';
+export const hosted = import.meta.env.MODE === 'vercel';
+const API = hosted ? '/api' : 'http://localhost:8000/api';
+const historyKey = 'vera-case-summaries-v1';
+
+function readSummaries() {
+  try {
+    const rows = JSON.parse(sessionStorage.getItem(historyKey) || '[]');
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
 
 async function _handleResponse(response) {
   if (!response.ok) {
@@ -25,14 +36,33 @@ function _fetchWithTimeout(url, options, timeoutMs = 60000) {
 export async function screenDocument(file) {
   const data = new FormData();
   data.append('file', file);
-  return _handleResponse(await _fetchWithTimeout(`${API}/screen-document`, { method: 'POST', body: data }, 90000));
+  if (hosted && file.size > 4 * 1024 * 1024) throw new Error('Upload a file of 4 MiB or less.');
+  const result = await _handleResponse(await _fetchWithTimeout(`${API}/screen-document`, { method: 'POST', body: data }, hosted ? 120000 : 90000));
+  if (hosted) {
+    const summary = {
+      case_id: result.case_id, timestamp: result.timestamp, document_type: result.module_results.ocr.detected_doc_type,
+      risk_level: result.risk_level, risk_score: result.overall_risk_score, summary_only: true,
+    };
+    try {
+      sessionStorage.setItem(historyKey, JSON.stringify([summary, ...readSummaries()].slice(0, 100)));
+    } catch {
+      // Screening still succeeds in browsers that disable session storage.
+    }
+  }
+  return result;
 }
 
 export async function getCases() {
+  if (hosted) return readSummaries();
   return _handleResponse(await fetch(`${API}/cases`));
 }
 
 export async function getCaseDetail(caseId) {
+  if (hosted) {
+    const row = readSummaries().find(item => item.case_id === caseId);
+    if (!row) throw new Error('This case summary is no longer in this tab.');
+    return row;
+  }
   return _handleResponse(await fetch(`${API}/cases/${encodeURIComponent(caseId)}`));
 }
 
