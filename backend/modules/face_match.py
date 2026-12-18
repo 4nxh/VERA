@@ -1,4 +1,4 @@
-"""Face-match module — Module 5 (optional, per SIH26188 spec).
+"""Optional face matching.
 
 This module is intentionally a stub for the initial submission.
 
@@ -52,14 +52,14 @@ def match_faces(
     Returns
     -------
     dict with keys:
-        implemented  – bool  (False until dlib is wired in)
-        match        – bool | None
-        distance     – float | None  (lower = more similar; threshold ~0.6)
-        confidence   – float | None  (1 - distance, normalised to 0-1)
-        verdict      – plain-English summary
+        implemented  - bool  (False until dlib is wired in)
+        match        - bool | None
+        distance     - float | None  (lower = more similar; threshold ~0.6)
+        confidence   - float | None  (1 - distance, normalised to 0-1)
+        verdict      - plain-English summary
     """
     logger.info(
-        "face_match called for document=%r selfie=%r — module is a stub.",
+        "face_match called for document=%r selfie=%r, module is a stub.",
         document_image_path,
         selfie_image_path,
     )

@@ -1,4 +1,4 @@
-"""Document-Type Classification & Routing — VERA backend module.
+"""Document-Type Classification & Routing, VERA backend module.
 
 Implements the spec in document_type_classification_and_routing_spec.md.
 
@@ -20,7 +20,7 @@ classify_document_type(text: str) -> ClassificationResult
     S1/S3 marker scoring → disqualifiers → tier decision).
 
 route_to_checklist(result: ClassificationResult) -> str
-    Strict 1:1 lookup — returns the doc_type string, or "unknown" if the result
+    Strict 1:1 lookup, returns the doc_type string, or "unknown" if the result
     is Low / Ambiguous.  Never guesses.
 
 ClassificationResult (TypedDict) exposes:
@@ -35,14 +35,12 @@ from typing import TypedDict
 
 from .checksum_validator import validate_passport_mrz
 
-# ---------------------------------------------------------------------------
 # Result type
-# ---------------------------------------------------------------------------
 
 class ClassificationResult(TypedDict):
     doc_type: str                        # "aadhaar" | "pan" | "driving_licence" |
                                          # "voter_id" | "passport" | "unknown"
-    confidence: float                    # 0.0 – 1.0 for the winning type
+    confidence: float                    # 0.0 - 1.0 for the winning type
     tier: str                            # "high" | "medium" | "ambiguous" | "low"
     secondary_review_recommended: bool
     ambiguous_candidates: list[str]
@@ -52,11 +50,9 @@ class ClassificationResult(TypedDict):
                                          # "mrz_parse_failed" | "ocr_quality_low"
 
 
-# ---------------------------------------------------------------------------
-# Section 1 — Signature library
-# ---------------------------------------------------------------------------
+# Section 1, Signature library
 
-# S1 — Anchor markers (issuing-authority strings)
+# S1, Anchor markers (issuing-authority strings)
 _S1: dict[str, list[str]] = {
     "aadhaar": [
         "UIDAI", "UNIQUE IDENTIFICATION AUTHORITY", "GOVERNMENT OF INDIA",
@@ -84,7 +80,7 @@ _S1: dict[str, list[str]] = {
     ],
 }
 
-# S2 — ID-number regex patterns (string patterns, compiled below)
+# S2, ID-number regex patterns (string patterns, compiled below)
 _S2_PATTERNS: dict[str, list[str]] = {
     "aadhaar": [
         r"\b\d{4}[ -]?\d{4}[ -]?\d{4}\b",           # full grouped: XXXX XXXX XXXX
@@ -115,7 +111,7 @@ _S2_COMPILED: dict[str, list[re.Pattern]] = {
     for doc, pats in _S2_PATTERNS.items()
 }
 
-# S3 — Structural/layout markers
+# S3, Structural/layout markers
 _S3: dict[str, list[str]] = {
     "aadhaar": [
         "SECURE QR", "YEAR OF BIRTH", "S/O", "D/O", "W/O",
@@ -140,7 +136,7 @@ _S3: dict[str, list[str]] = {
     ],
 }
 
-# MRZ patterns — checksum-valid MRZ is the short-circuit rule for passport
+# MRZ patterns, checksum-valid MRZ is the short-circuit rule for passport
 _MRZ_LINE_RE = re.compile(r"^[A-Z0-9<]{30,44}$", re.MULTILINE)
 _MRZ_P_IND_RE = re.compile(r"P<IND", re.IGNORECASE)
 
@@ -150,7 +146,7 @@ _W2_FULL = 5
 _W2_PARTIAL = 2
 _W3 = 1    # per S3 marker (cap 4)
 
-# Max attainable raw score per type (used to normalise to 0–1)
+# Max attainable raw score per type (used to normalise to 0-1)
 _MAX_RAW = _W1 * 3 + _W2_FULL + _W3 * 4  # = 3 + 5 + 4 = 12
 
 # Confidence thresholds
@@ -159,18 +155,14 @@ _THRESHOLD_MEDIUM = 0.40
 _AMBIGUITY_DELTA = 0.10   # if top-2 within this delta and both >= MEDIUM → ambiguous
 
 
-# ---------------------------------------------------------------------------
 # MRZ checksum validation (ICAO 9303 composite)
-# ---------------------------------------------------------------------------
 
 def _validate_mrz(text: str) -> bool:
     lines = [line.strip() for line in text.upper().splitlines() if _MRZ_LINE_RE.fullmatch(line.strip())]
     return validate_passport_mrz(lines[-2:])["checksum_valid"]
 
 
-# ---------------------------------------------------------------------------
 # Main classification pipeline
-# ---------------------------------------------------------------------------
 
 def classify_document_type(text: str) -> ClassificationResult:
     """Run the full scored classification pipeline.
@@ -200,9 +192,7 @@ def classify_document_type(text: str) -> ClassificationResult:
     signals: list[str] = []
     raw_scores: dict[str, float] = {t: 0.0 for t in _S2_PATTERNS}
 
-    # -------------------------------------------------------------------------
-    # Step 1 — MRZ short-circuit
-    # -------------------------------------------------------------------------
+    # Step 1, MRZ short-circuit
     if _validate_mrz(text):
         signals.append("s2:mrz_checksum_valid")
         return ClassificationResult(
@@ -220,15 +210,13 @@ def classify_document_type(text: str) -> ClassificationResult:
     if _MRZ_LINE_RE.search(upper):
         signals.append("s2:mrz_present_checksum_failed")
 
-    # -------------------------------------------------------------------------
-    # Step 2 — S2 regex sweep
-    # -------------------------------------------------------------------------
+    # Step 2, S2 regex sweep
     s2_results: dict[str, str] = {}  # "full" | "partial" | "none"
     for doc, patterns in _S2_COMPILED.items():
         full_matches = [p.search(upper) for p in patterns]
         if any(full_matches):
             # Distinguish a "clean" match: full whitespace pattern vs partial
-            # heuristic — if the matched string contains no OCR-noise chars
+            # heuristic, if the matched string contains no OCR-noise chars
             matched_text = [m.group(0) for m in full_matches if m]
             clean = any(re.match(r"^[A-Z0-9\s\-/<]+$", mt) for mt in matched_text)
             s2_results[doc] = "full" if clean else "partial"
@@ -238,9 +226,7 @@ def classify_document_type(text: str) -> ClassificationResult:
         else:
             s2_results[doc] = "none"
 
-    # -------------------------------------------------------------------------
-    # Step 3 — S1 anchor markers
-    # -------------------------------------------------------------------------
+    # Step 3, S1 anchor markers
     for doc, markers in _S1.items():
         hits = [m for m in markers if m in upper]
         hit_count = min(len(hits), 3)  # cap at 3 per spec
@@ -260,9 +246,7 @@ def classify_document_type(text: str) -> ClassificationResult:
             signals.append(f"s3:{doc}:{hit_count}_markers")
             raw_scores[doc] += _W3 * hit_count
 
-    # -------------------------------------------------------------------------
-    # Step 4 — Disqualifier checks
-    # -------------------------------------------------------------------------
+    # Step 4, Disqualifier checks
 
     # Aadhaar disqualifier: MRZ block present → cannot be Aadhaar
     if _MRZ_LINE_RE.search(upper):
@@ -280,9 +264,7 @@ def classify_document_type(text: str) -> ClassificationResult:
         raw_scores["voter_id"] *= 0.6   # recompute per spec (not a full disqualifier)
         signals.append("yellow_flag:voter_id_no_constituency_field")
 
-    # -------------------------------------------------------------------------
-    # Step 5 — Normalise and tier
-    # -------------------------------------------------------------------------
+    # Step 5, Normalise and tier
     normalised: dict[str, float] = {
         doc: round(min(score / _MAX_RAW, 1.0), 3)
         for doc, score in raw_scores.items()
@@ -330,11 +312,9 @@ def classify_document_type(text: str) -> ClassificationResult:
     )
 
 
-# ---------------------------------------------------------------------------
-# Section 3 — Router
-# ---------------------------------------------------------------------------
+# Section 3, Router
 
-# Edoc variant routing — if provenance source is screenshot, use _EDOC variant
+# Edoc variant routing, if provenance source is screenshot, use _EDOC variant
 _CHECKLIST_IDS: dict[str, str] = {
     "aadhaar": "CHK_UIDAI_V1",
     "pan": "CHK_NSDL_V1",
@@ -356,7 +336,7 @@ def route_to_checklist(result: ClassificationResult, is_edoc: bool = False) -> s
     for Low/Ambiguous results.  Never guesses.
 
     ``is_edoc`` should be True when the provenance stage classified the source
-    as a screenshot of an e-document — routes to the _EDOC variant that skips
+    as a screenshot of an e-document, routes to the _EDOC variant that skips
     physical security-feature checks.
     """
     if result["tier"] in ("low", "ambiguous"):
@@ -402,7 +382,7 @@ def supports_screening(ocr: dict) -> bool:
 def checklist_id(doc_type: str, is_edoc: bool = False) -> str:
     """Return the checklist identifier string for a confirmed doc_type.
 
-    Returns empty string for 'unknown' — callers must handle this as a
+    Returns empty string for 'unknown', callers must handle this as a
     manual-review case, not silently proceed.
     """
     mapping = _CHECKLIST_EDOC_IDS if is_edoc else _CHECKLIST_IDS

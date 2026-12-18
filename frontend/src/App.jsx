@@ -1,16 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { hosted, getCaseDetail, getCases, screenDocument } from './api';
 
-/* ==========================================================================
-   VERIFY.IN — Stitch Neobrutal Implementation
-   Design System: Vibrant Authority (stitch_neobrutal_govdoc_identifier)
-   Fonts: Anybody (display) + JetBrains Mono (body/mono)
-   Colors: Hot Pink primary · Mustard Yellow secondary · Electric Purple tertiary
-   Borders: 4px solid #000 · Shadows: 6px 6px 0px 0px rgba(0,0,0,1) only
-   Corners: 0px (pure sharp) for all structural elements
-   ========================================================================== */
+// VERA frontend. Single page app, views switch on state below.
 
-/* ─── Helpers ────────────────────────────────────────────────────────────── */
+/* Helpers */
 
 function docLabel(type) {
   return {
@@ -37,7 +30,7 @@ function riskBadgeClass(level) {
 }
 
 function riskLabel(level) {
-  return { HIGH: 'CRITICAL', MEDIUM: 'REVIEW', LOW: 'LOW RISK', RESCREEN: 'RESCREEN' }[level] ?? level ?? '—';
+  return { HIGH: 'CRITICAL', MEDIUM: 'REVIEW', LOW: 'LOW RISK', RESCREEN: 'RESCREEN' }[level] ?? level ?? '-';
 }
 
 function riskRotate(level) {
@@ -45,7 +38,7 @@ function riskRotate(level) {
 }
 
 function fmtTime(iso) {
-  if (!iso) return '—';
+  if (!iso) return '-';
   return new Date(iso).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'medium' });
 }
 
@@ -53,7 +46,7 @@ function getSessionId(caseId) {
   return caseId ? `#${caseId.slice(0, 3).toUpperCase()}-XRAY-${caseId.slice(3, 5).toUpperCase()}` : '#???';
 }
 
-/* ─── Material Icon ──────────────────────────────────────────────────────── */
+/* Material Icon */
 
 function Icon({ name, size = 24, filled = false }) {
   return (
@@ -69,7 +62,7 @@ function Icon({ name, size = 24, filled = false }) {
   );
 }
 
-/* ─── Technical Detail Toggle ─────────────────────────────────────────────── */
+/* Technical Detail Toggle */
 
 function TechNote({ children }) {
   const [open, setOpen] = useState(false);
@@ -83,7 +76,7 @@ function TechNote({ children }) {
   );
 }
 
-/* ─── Rotating Sticker Disk (from screening_workshop) ────────────────────── */
+/* Rotating Sticker Disk */
 
 function StickerDisk() {
   return (
@@ -103,7 +96,7 @@ function StickerDisk() {
   );
 }
 
-/* ─── KV Table ───────────────────────────────────────────────────────────── */
+/* KV Table */
 
 function KVTable({ data }) {
   if (!data || typeof data !== 'object') return null;
@@ -129,7 +122,7 @@ function KVTable({ data }) {
   );
 }
 
-/* ─── Module Accordion Card ───────────────────────────────────────────────── */
+/* Module Accordion Card */
 
 function ModuleCard({ number, title, verdict, children }) {
   const [open, setOpen] = useState(true);
@@ -189,7 +182,7 @@ function ModuleCard({ number, title, verdict, children }) {
   );
 }
 
-/* ─── ELA / Tamper Scan Viewer ────────────────────────────────────────────── */
+/* ELA / Tamper Scan Viewer */
 
 function TamperViewer({ result, originalSrc }) {
   const [showOriginal, setShowOriginal] = useState(false);
@@ -232,7 +225,7 @@ function TamperViewer({ result, originalSrc }) {
   );
 }
 
-/* ─── Upload Screen ───────────────────────────────────────────────────────── */
+/* Upload Screen */
 
 function UploadScreen({ onResult }) {
   const [file, setFile] = useState(null);
@@ -265,7 +258,7 @@ function UploadScreen({ onResult }) {
 
   return (
     <div>
-      {/* Page Header — mirrors screening_workshop */}
+      {/* Page header */}
       <header style={{
         display: 'flex',
         justifyContent: 'space-between',
@@ -309,7 +302,7 @@ function UploadScreen({ onResult }) {
                   <div style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 14, border: '3px solid #000', padding: '8px 16px', boxShadow: '4px 4px 0 #000', background: 'var(--secondary-container)', maxWidth: 280, wordBreak: 'break-all', textAlign: 'center' }}>
                     {file.name}
                   </div>
-                  <span style={{ fontSize: 11, color: 'var(--on-secondary-container)', fontFamily: 'monospace' }}>PDF — first page will be analysed</span>
+                  <span style={{ fontSize: 11, color: 'var(--on-secondary-container)', fontFamily: 'monospace' }}>PDF, first page will be analysed</span>
                 </div>
               ) : (
                 <img src={preview} alt="Document preview" style={{ maxWidth: '100%', maxHeight: 320, objectFit: 'contain', border: '4px solid var(--scan-green)', boxShadow: '6px 6px 0px 0px var(--scan-green)', position: 'relative', zIndex: 1 }} />
@@ -434,7 +427,7 @@ function UploadScreen({ onResult }) {
   );
 }
 
-/* ─── Risk Score Guide Card ────────────────────────────────────────────────── */
+/* Risk Score Guide Card */
 
 function RiskScoreGuideCard({ currentScore }) {
   const isSafe = typeof currentScore === 'number' && currentScore <= 29;
@@ -464,7 +457,7 @@ function RiskScoreGuideCard({ currentScore }) {
           fontFamily: "'JetBrains Mono'",
           fontWeight: 800
         }}>
-          0–100% SCALE
+          0-100% SCALE
         </span>
       </div>
 
@@ -583,7 +576,7 @@ function RiskScoreGuideCard({ currentScore }) {
                 fontWeight: 800,
                 flexShrink: 0
               }}>
-                0% – 29%
+                0% - 29%
               </span>
               <span style={{ fontWeight: 800, fontSize: 13, textTransform: 'uppercase' }}>
                 LOW RISK
@@ -619,7 +612,7 @@ function RiskScoreGuideCard({ currentScore }) {
                 fontWeight: 800,
                 flexShrink: 0
               }}>
-                30% – 60%
+                30% - 60%
               </span>
               <span style={{ fontWeight: 800, fontSize: 13, textTransform: 'uppercase' }}>
                 NEEDS MANUAL REVIEW
@@ -655,7 +648,7 @@ function RiskScoreGuideCard({ currentScore }) {
                 fontWeight: 800,
                 flexShrink: 0
               }}>
-                61% – 100%
+                61% - 100%
               </span>
               <span style={{ fontWeight: 800, fontSize: 13, textTransform: 'uppercase' }}>
                 CRITICAL / SUSPECT FAKE
@@ -676,7 +669,7 @@ function RiskScoreGuideCard({ currentScore }) {
   );
 }
 
-/* ─── Results Screen ──────────────────────────────────────────────────────── */
+/* Results Screen */
 
 function ResultsScreen({ result, previewSrc, onBack }) {
   const { overall_risk_score, risk_level, module_results, case_id, timestamp } = result;
@@ -716,7 +709,7 @@ function ResultsScreen({ result, previewSrc, onBack }) {
 
   return (
     <div>
-      {/* Page Header — mirrors forensic_analysis */}
+      {/* Page header */}
       <header style={{
         marginBottom: 32,
         borderBottom: '4px solid #000',
@@ -817,7 +810,7 @@ function ResultsScreen({ result, previewSrc, onBack }) {
                 </tr>
                 <tr>
                   <td style={{ padding: '12px 4px', fontSize: 16, fontWeight: 700, textTransform: 'uppercase' }}>
-                    Hidden File Details<TechNote>EXIF metadata — PIL.ExifTags.TAGS</TechNote>
+                    Hidden File Details<TechNote>EXIF metadata, PIL.ExifTags.TAGS</TechNote>
                   </td>
                   <td style={{ padding: '12px 4px' }}>
                     <span className="sticker-badge rotate-pos1" style={{ background: metaFlag ? 'var(--primary)' : 'var(--acid-green)', color: metaFlag ? 'var(--on-primary)' : 'var(--acid-green-dark)', boxShadow: '2px 2px 0 #000' }}>
@@ -825,7 +818,7 @@ function ResultsScreen({ result, previewSrc, onBack }) {
                     </span>
                   </td>
                   <td style={{ padding: '12px 4px', textAlign: 'right', fontWeight: 700, color: metaFlag ? 'var(--primary)' : 'var(--on-surface)' }}>
-                    {metaFlag ? `${metadata?.flags?.length ?? '?'} flags` : metadata?.exif_present ? 'NO FLAG' : '—'}
+                    {metaFlag ? `${metadata?.flags?.length ?? '?'} flags` : metadata?.exif_present ? 'NO FLAG' : '-'}
                   </td>
                 </tr>
               </tbody>
@@ -833,7 +826,7 @@ function ResultsScreen({ result, previewSrc, onBack }) {
           </div>
 
           {/* Expandable module details */}
-          <ModuleCard number="1" title="Extracted Fields" verdict={ocrOk ? 'PASS — Fields read successfully' : 'FLAG — Low read confidence'}>
+          <ModuleCard number="1" title="Extracted Fields" verdict={ocrOk ? 'PASS, Fields read successfully' : 'FLAG, Low read confidence'}>
             <KVTable data={ocr.extracted_fields} />
           </ModuleCard>
 
@@ -879,9 +872,9 @@ function ResultsScreen({ result, previewSrc, onBack }) {
 
         {/* Right: Risk Score + Meta + Actions */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, position: 'sticky', top: 112 }}>
-          {/* Risk Score Card (from forensic_analysis — purple card with diagonal ribbon) */}
+          {/* Risk Score Card */}
           <div className="score-block">
-            {/* Diagonal ribbon — FLAGGED / VERIFIED / REVIEW */}
+            {/* Diagonal ribbon */}
             {risk_level === 'HIGH' && <div className="ribbon">FLAGGED</div>}
             {risk_level === 'LOW' && <div className="ribbon" style={{ background: 'var(--acid-green)', color: 'var(--acid-green-dark)', borderColor: '#000' }}>LOW RISK</div>}
             {risk_level === 'MEDIUM' && <div className="ribbon" style={{ background: 'var(--secondary-container)', color: 'var(--on-secondary-container)' }}>REVIEW</div>}
@@ -918,7 +911,7 @@ function ResultsScreen({ result, previewSrc, onBack }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontFamily: "'JetBrains Mono'", fontSize: 14, fontWeight: 700 }}>
               {[
                 ['Doc Type', docLabelHuman(ocr.detected_doc_type)],
-                ['Case ID', case_id?.slice(0, 8).toUpperCase() ?? '—'],
+                ['Case ID', case_id?.slice(0, 8).toUpperCase() ?? '-'],
                 ['Scan Time', fmtTime(timestamp)],
                 ['Engine', <span key="engine"><span className="vera-anim-word" style={{ fontSize: 13, marginRight: 4 }}>VERA</span> v1.0 {hosted ? 'HOSTED' : 'LOCAL'}</span>],
                 ['Status', hosted ? 'HOSTED' : 'OFFLINE'],
@@ -946,7 +939,7 @@ function ResultsScreen({ result, previewSrc, onBack }) {
   );
 }
 
-/* ─── History / Archive Vault Screen ──────────────────────────────────────── */
+/* History / Archive Vault Screen */
 
 function HistoryScreen({ cases, loading, onSelectCase }) {
   const [query, setQuery] = useState('');
@@ -1019,7 +1012,7 @@ function HistoryScreen({ cases, loading, onSelectCase }) {
         </div>
       </div>
 
-      {/* Table — archive vault style */}
+      {/* Table, archive vault style */}
       <div style={{ border: '4px solid #000', boxShadow: '12px 12px 0px 0px rgba(0,0,0,1)', background: 'var(--surface-container-lowest)', marginBottom: 80, overflowX: 'scroll', WebkitOverflowScrolling: 'touch', position: 'relative' }}>
         {/* Table header */}
         <div style={{ display: 'flex', borderBottom: '4px solid #000', background: 'var(--on-surface)', color: 'var(--surface-container-lowest)', minWidth: 720 }}>
@@ -1103,7 +1096,7 @@ function HistoryScreen({ cases, loading, onSelectCase }) {
   );
 }
 
-/* ─── Boot Sequence Opening Animation ─────────────────────────────────────── */
+/* Boot Sequence Opening Animation */
 
 function BootSequence({ onComplete }) {
   const [percentage, setPercentage] = useState(0);
@@ -1210,7 +1203,7 @@ function BootSequence({ onComplete }) {
   );
 }
 
-/* ─── Main Application Shell ──────────────────────────────────────────────── */
+/* Main Application Shell */
 
 export default function App() {
   const [booting, setBooting] = useState(true);
@@ -1254,7 +1247,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* ── Top Nav Bar ─────────────────────────────────────────────────── */}
+      {/* Top Nav Bar */}
       <header className="vera-nav">
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <button
@@ -1297,12 +1290,12 @@ export default function App() {
 
       </header>
 
-      {/* ── Sidenav overlay backdrop ────────────────────────────────────── */}
+      {/* Sidenav overlay backdrop */}
       {sidenavOpen && (
         <div className="vera-sidenav-backdrop" onClick={() => setSidenavOpen(false)} />
       )}
 
-      {/* ── Side Nav (desktop) ──────────────────────────────────────────── */}
+      {/* Side Nav (desktop) */}
       <nav className={`vera-sidenav${sidenavOpen ? ' open' : ''}`}>
 
 
@@ -1331,7 +1324,7 @@ export default function App() {
 
       </nav>
 
-      {/* ── Main Content ────────────────────────────────────────────────── */}
+      {/* Main Content */}
       <main className={`vera-main${sidenavOpen ? ' sidenav-open' : ''}`}>
         {screen === 'upload' && <UploadScreen onResult={handleResult} />}
         {screen === 'results' && result && (

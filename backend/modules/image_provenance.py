@@ -1,4 +1,4 @@
-"""Image Provenance Detection & Adaptive OCR Preprocessing — VERA backend module.
+"""Image Provenance Detection & Adaptive OCR Preprocessing, VERA backend module.
 
 Implements the spec in image_provenance_and_adaptive_ocr_spec.md.
 
@@ -12,7 +12,7 @@ preprocess_for_provenance(image_path: str, provenance: ProvenanceResult) -> str
     preprocessed image (may be the original if no processing needed).
 
 tamper_weight_modifier(provenance: ProvenanceResult) -> float
-    Return a multiplier (0.0–1.0) that downstream tamper scoring should
+    Return a multiplier (0.0-1.0) that downstream tamper scoring should
     apply to its weight.  1.0 = full trust; lower = downweighted.
 """
 
@@ -28,22 +28,18 @@ from typing import Any, TypedDict
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
 # Result type
-# ---------------------------------------------------------------------------
 
 class ProvenanceResult(TypedDict):
     provenance_source: str          # "whatsapp" | "screenshot" | "telegram" |
                                     # "instagram_messenger" | "camera_original" | "unknown"
-    confidence: float               # 0.0 – 1.0
+    confidence: float               # 0.0 - 1.0
     multi_generation_compression: bool
     signals: list[str]
     note: str                       # human-readable summary for API output
 
 
-# ---------------------------------------------------------------------------
 # Known screen resolutions (portrait W×H; we check both orientations)
-# ---------------------------------------------------------------------------
 
 _SCREEN_RESOLUTIONS: set[tuple[int, int]] = {
     # iPhones
@@ -64,12 +60,10 @@ _WHATSAPP_CAPS = {1600, 1280, 1024}
 _INSTAGRAM_WIDTHS = {1080, 1200, 600}
 
 
-# ---------------------------------------------------------------------------
 # Known JPEG quantization table fingerprints
 # These are the DC-component values from the luminance quant table (64 ints).
 # Compare only the first 10 values for fast discrimination.
 # Populated empirically; extend as you collect more samples via Section 6.
-# ---------------------------------------------------------------------------
 
 def _whatsapp_quant_signature() -> list[int]:
     """WhatsApp v2/v3 typical luma quant table prefix (quality ~85)."""
@@ -80,18 +74,16 @@ def _telegram_quant_signature() -> list[int]:
     return [2, 1, 1, 2, 2, 4, 5, 6]
 
 
-# ---------------------------------------------------------------------------
 # 2.1  Metadata check
-# ---------------------------------------------------------------------------
 
 def _check_exif(image_path: str) -> tuple[list[str], str | None]:
     """Return (signals, software_tag).
 
     Signals:
-    - "no_exif"            — no EXIF data at all
-    - "full_camera_exif"   — Make, Model, DateTimeOriginal all present
-    - "screenshot_software"— Software tag matches known screenshot utility
-    - "partial_exif"       — some EXIF but missing camera fields
+    - "no_exif"           , no EXIF data at all
+    - "full_camera_exif"  , Make, Model, DateTimeOriginal all present
+    - "screenshot_software"- Software tag matches known screenshot utility
+    - "partial_exif"      , some EXIF but missing camera fields
     """
     try:
         from PIL import Image
@@ -136,9 +128,7 @@ def _check_exif(image_path: str) -> tuple[list[str], str | None]:
         return ["no_exif"], None
 
 
-# ---------------------------------------------------------------------------
 # 2.2  Resolution & aspect-ratio heuristics
-# ---------------------------------------------------------------------------
 
 def _check_resolution(width: int, height: int) -> list[str]:
     signals: list[str] = []
@@ -158,9 +148,7 @@ def _check_resolution(width: int, height: int) -> list[str]:
     return signals
 
 
-# ---------------------------------------------------------------------------
 # 2.3  JPEG quantization table fingerprinting
-# ---------------------------------------------------------------------------
 
 def _extract_quant_tables(image_path: str) -> list[list[int]] | None:
     """Return list of quantization tables extracted from the raw JPEG DQT markers.
@@ -229,9 +217,7 @@ def _check_quant_tables(tables: list[list[int]] | None) -> list[str]:
     return signals
 
 
-# ---------------------------------------------------------------------------
-# 2.4  Double-compression ("JPEG ghost") detection — simplified DCT analysis
-# ---------------------------------------------------------------------------
+# 2.4  Double-compression ("JPEG ghost") detection, simplified DCT analysis
 
 def _check_double_compression(image_path: str) -> bool:
     """Heuristic double-JPEG detection via re-save and histogram comparison.
@@ -241,7 +227,7 @@ def _check_double_compression(image_path: str) -> bool:
     image at a known quality, measure the mean-absolute-difference of the
     resulting quant tables vs. the original.  If saving at Q=95 causes a
     *larger* residual than saving at the detected approximate quality, it
-    suggests a prior incompatible compression pass — a classic multi-gen
+    suggests a prior incompatible compression pass, a classic multi-gen
     signal.
 
     This is an approximation; treat as a probabilistic flag, not a hard truth.
@@ -265,7 +251,7 @@ def _check_double_compression(image_path: str) -> bool:
             return False
 
         # If original luma quant[0] is much larger than what Q=90 produces,
-        # it was originally compressed harder than Q=90 — consistent with
+        # it was originally compressed harder than Q=90, consistent with
         # a WhatsApp-quality source being re-saved at a different setting.
         orig_q0 = orig_tables[0][0] if orig_tables else 0
         new_q0 = resaved_tables[0][0] if resaved_tables else 0
@@ -288,9 +274,7 @@ def _extract_quant_tables_from_bytes(data: bytes) -> list[list[int]] | None:
         tmp.unlink(missing_ok=True)
 
 
-# ---------------------------------------------------------------------------
 # 2.5  Full detection pipeline
-# ---------------------------------------------------------------------------
 
 def detect_provenance(image_path: str) -> ProvenanceResult:
     """Run the full provenance detection pipeline on *image_path*.
@@ -308,20 +292,20 @@ def detect_provenance(image_path: str) -> ProvenanceResult:
     except Exception:
         width, height = 0, 0
 
-    # Stage 2.1 — EXIF
+    # Stage 2.1, EXIF
     exif_signals, software = _check_exif(image_path)
     signals.extend(exif_signals)
 
-    # Stage 2.2 — Resolution
+    # Stage 2.2, Resolution
     res_signals = _check_resolution(width, height)
     signals.extend(res_signals)
 
-    # Stage 2.3 — Quant tables
+    # Stage 2.3, Quant tables
     tables = _extract_quant_tables(image_path)
     qt_signals = _check_quant_tables(tables)
     signals.extend(qt_signals)
 
-    # Stage 2.4 — Double-compression
+    # Stage 2.4, Double-compression
     multi_gen = _check_double_compression(image_path)
     if multi_gen:
         signals.append("double_jpeg_compression_detected")
@@ -376,7 +360,7 @@ def detect_provenance(image_path: str) -> ProvenanceResult:
     best_source = max(source_scores, key=lambda k: source_scores[k])
     best_score = source_scores[best_source]
 
-    # Normalise confidence to 0–1; floor at 0.3 for "unknown"
+    # Normalise confidence to 0-1; floor at 0.3 for "unknown"
     confidence = min(best_score, 1.0) if best_source != "unknown" else 0.3
 
     # Build human note
@@ -384,7 +368,7 @@ def detect_provenance(image_path: str) -> ProvenanceResult:
     if best_source == "whatsapp":
         notes.append("Image appears to have been compressed by WhatsApp; JPEG artifacts likely")
     elif best_source == "screenshot":
-        notes.append("Image appears to be a screenshot — no physical security features are assessable; only e-document checks apply")
+        notes.append("Image appears to be a screenshot, no physical security features are assessable; only e-document checks apply")
     elif best_source == "telegram":
         notes.append("Image appears to have been forwarded via Telegram; moderate compression")
     elif best_source == "instagram_messenger":
@@ -395,7 +379,7 @@ def detect_provenance(image_path: str) -> ProvenanceResult:
         notes.append("Provenance unclear")
 
     if multi_gen:
-        notes.append("Multi-generation JPEG compression detected — tamper scoring is unreliable on this image; recommend re-uploading the original")
+        notes.append("Multi-generation JPEG compression detected, tamper scoring is unreliable on this image; recommend re-uploading the original")
 
     return ProvenanceResult(
         provenance_source=best_source,
@@ -406,9 +390,7 @@ def detect_provenance(image_path: str) -> ProvenanceResult:
     )
 
 
-# ---------------------------------------------------------------------------
 # 3. Adaptive preprocessing per detected source
-# ---------------------------------------------------------------------------
 
 def preprocess_for_provenance(image_path: str, provenance: ProvenanceResult) -> str:
     """Apply source-specific adaptive preprocessing.
@@ -427,7 +409,7 @@ def preprocess_for_provenance(image_path: str, provenance: ProvenanceResult) -> 
         img = Image.open(image_path).convert("RGB")
         changed = False
 
-        # --- Camera original: minimal processing — light deskew only ---
+        # --- Camera original: minimal processing, light deskew only ---
         if source == "camera_original" and not multi_gen:
             # Just ensure minimum width for OCR
             if img.width < 1400:
@@ -497,12 +479,10 @@ def preprocess_for_provenance(image_path: str, provenance: ProvenanceResult) -> 
         return image_path
 
 
-# ---------------------------------------------------------------------------
 # 4. Downstream confidence recalibration helpers
-# ---------------------------------------------------------------------------
 
 def tamper_weight_modifier(provenance: ProvenanceResult) -> float:
-    """Return a 0.0–1.0 multiplier to apply to ELA/tamper scoring weight.
+    """Return a 0.0-1.0 multiplier to apply to ELA/tamper scoring weight.
 
     1.0 = full trust (camera original or clean source)
     0.0 = tamper score is meaningless (multi-gen heavy compression)
@@ -525,7 +505,7 @@ def tamper_weight_modifier(provenance: ProvenanceResult) -> float:
 
 
 def ocr_confidence_cap(provenance: ProvenanceResult) -> float:
-    """Return a ceiling (0.0–1.0) on the overall document confidence that
+    """Return a ceiling (0.0-1.0) on the overall document confidence that
     should be applied when provenance indicates heavy degradation.
 
     Even a 0.95 OCR confidence on a deblocked WhatsApp image should not be

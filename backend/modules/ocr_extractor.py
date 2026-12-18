@@ -23,9 +23,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
-# Image preprocessing — upscale + sharpen for better OCR accuracy
-# ---------------------------------------------------------------------------
+# Image preprocessing, upscale + sharpen for better OCR accuracy
 
 def _preprocess_for_ocr(image_path: str) -> str:
     """Return path to a preprocessed copy of the image optimised for OCR.
@@ -67,9 +65,7 @@ def _preprocess_for_ocr(image_path: str) -> str:
         return image_path
 
 
-# ---------------------------------------------------------------------------
-# OCR engine — lazy singleton
-# ---------------------------------------------------------------------------
+# OCR engine, lazy singleton
 
 _reader_cache: Any = None
 
@@ -186,9 +182,7 @@ def extract_text(image_path: str) -> tuple[str, float]:
         raise OCRUnavailable("Text recognition is unavailable. Please retry later.") from exc
 
 
-# ---------------------------------------------------------------------------
-# Document-type detection — delegates to the scored classifier
-# ---------------------------------------------------------------------------
+# Document-type detection, delegates to the scored classifier
 
 def detect_type(text: str) -> str:
     """Return the doc_type string from the scored classifier.
@@ -207,7 +201,7 @@ def detect_type(text: str) -> str:
 
 
 def _detect_type_legacy(text: str) -> str:
-    """Legacy keyword heuristic — fallback only, do not call directly."""
+    """Legacy keyword heuristic, fallback only, do not call directly."""
     _AADHAAR_KEYWORDS = {"AADHAAR", "UIDAI", "UNIQUE IDENTIFICATION", "\u0906\u0927\u093e\u0930"}
     _PAN_KEYWORDS = {"INCOME TAX", "PERMANENT ACCOUNT", "INCOME TAX DEPARTMENT"}
     _PASSPORT_KEYWORDS = {"REPUBLIC OF INDIA", "MINISTRY OF EXTERNAL", "PASSPORT NO"}
@@ -230,9 +224,7 @@ def _detect_type_legacy(text: str) -> str:
     return "unknown"
 
 
-# ---------------------------------------------------------------------------
 # Shared regex patterns
-# ---------------------------------------------------------------------------
 
 _DOB_LABELLED_RE = re.compile(
     r"(?:DOB|D\.O\.B\.?|DATE\s+OF\s+BIRTH|BIRTH\s+DATE)\s*[:\-]?\s*"
@@ -266,9 +258,7 @@ _PASSPORT_NUM_RE = re.compile(r"\b([A-Z][0-9]{7})\b")
 _MRZ_CANDIDATE_RE = re.compile(r"^[A-Z0-9<]{30,44}$")
 
 
-# ---------------------------------------------------------------------------
 # Utility helpers
-# ---------------------------------------------------------------------------
 
 def _find_dob(text: str) -> str | None:
     m = _DOB_LABELLED_RE.search(text)
@@ -305,7 +295,7 @@ def _find_name_heuristic(lines: list[str]) -> str | None:
             continue
         if any(w.upper() in skip_keywords for w in words):
             continue
-        # Title-cased or all-caps — both are plausible for scanned IDs
+        # Title-cased or all-caps, both are plausible for scanned IDs
         if line.istitle() or line.isupper():
             return line.strip()
     return None
@@ -364,9 +354,7 @@ def _find_aadhaar_name(text: str, lines: list[str]) -> str | None:
     return _find_name_heuristic(lines)
 
 
-# ---------------------------------------------------------------------------
 # Per-document field extractors
-# ---------------------------------------------------------------------------
 
 def _extract_aadhaar_fields(text: str, lines: list[str]) -> dict[str, Any]:
     fields: dict[str, Any] = {}
@@ -440,7 +428,7 @@ def _extract_passport_fields(text: str, lines: list[str]) -> dict[str, Any]:
     if me:
         fields["expiry_date"] = me.group(1).strip()
 
-    # MRZ extraction — last two lines matching the MRZ pattern
+    # MRZ extraction, last two lines matching the MRZ pattern
     mrz_lines = [
         ln.strip().upper()
         for ln in lines
@@ -516,9 +504,7 @@ def _extract_unknown_fields(text: str) -> dict[str, Any]:
     return fields
 
 
-# ---------------------------------------------------------------------------
 # Public API
-# ---------------------------------------------------------------------------
 
 def extract_fields(text: str, doc_type: str) -> dict[str, Any]:
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]

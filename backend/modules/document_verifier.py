@@ -1,7 +1,7 @@
 """Document verification module for VERA.
 
 Applies document-type-specific security feature and format checks based on
-the Indian Official Documents – Security Features & Verification Guide.
+the Indian Official Documents - Security Features & Verification Guide.
 
 All checks are restricted to what is actually observable from a static image
 (no UV light, hologram tilt, chip reads, or live portal lookups).  Each check
@@ -20,9 +20,7 @@ import re
 from typing import Any, TypedDict
 
 
-# ---------------------------------------------------------------------------
 # Result types
-# ---------------------------------------------------------------------------
 
 class ParameterCheck(TypedDict):
     parameter: str
@@ -39,9 +37,7 @@ class VerificationResult(TypedDict):
     recommended_next_step: str
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 def _check(parameter: str, status: str, notes: str = "") -> ParameterCheck:
     return ParameterCheck(parameter=parameter, status=status, notes=notes)
@@ -59,9 +55,7 @@ def _verified_absent(parameter: str, notes: str = "") -> ParameterCheck:
     return _check(parameter, "verified_absent", notes)
 
 
-# ---------------------------------------------------------------------------
 # Format validators (per official specs)
-# ---------------------------------------------------------------------------
 
 # Aadhaar: 12 consecutive digits; first digit not 0 or 1
 _AADHAAR_RE = re.compile(r"^[2-9]\d{11}$")
@@ -71,7 +65,7 @@ _PAN_RE = re.compile(r"^[A-Z]{5}[0-9]{4}[A-Z]$")
 _EPIC_RE = re.compile(r"^[A-Z]{3}[0-9]{7}$")
 # Passport number: 1 uppercase letter + 7 digits
 _PASSPORT_NUM_RE = re.compile(r"^[A-Z][0-9]{7}$")
-# Driving Licence: state code (2 letters) + RTO code (2 digits) + year (4 digits) + seq (7 digits) — simplified
+# Driving Licence: state code (2 letters) + RTO code (2 digits) + year (4 digits) + seq (7 digits), simplified
 _DL_RE = re.compile(r"^[A-Z]{2}[0-9A-Z]{8,18}$")
 
 
@@ -98,9 +92,7 @@ def _validate_id_number(doc_type: str, id_number: str | None) -> tuple[bool | No
     return None, "Format validation not implemented for this document type"
 
 
-# ---------------------------------------------------------------------------
 # Document-specific check lists
-# ---------------------------------------------------------------------------
 
 def _checks_aadhaar(
     fields: dict[str, Any],
@@ -126,7 +118,7 @@ def _checks_aadhaar(
         if fields.get(field_name):
             checks.append(_verified_present(label, f"Extracted: {fields[field_name]}"))
         else:
-            checks.append(_verified_absent(label, "Not extracted by OCR — field may be unclear/missing"))
+            checks.append(_verified_absent(label, "Not extracted by OCR, field may be unclear/missing"))
 
     # --- UIDAI / issuing-authority text ---
     upper = ocr_text.upper()
@@ -136,16 +128,16 @@ def _checks_aadhaar(
         checks.append(_verified_absent("UIDAI issuing-authority text", "Header text not detected by OCR"))
 
     # --- QR code (can only check presence, not decode) ---
-    checks.append(_not_assessable("Secure QR code scan & digital signature", "QR code decoding requires a live scanner — cannot verify UIDAI signature from a static image"))
+    checks.append(_not_assessable("Secure QR code scan & digital signature", "QR code decoding requires a live scanner, cannot verify UIDAI signature from a static image"))
 
-    # --- Physical security features — not assessable from a flat photo ---
+    # --- Physical security features, not assessable from a flat photo ---
     for feature in ["Hologram (colour shift on tilt)", "Ghost image (secondary faint photo)", "Guilloché background pattern", "Micro-text printing"]:
         checks.append(_not_assessable(feature))
 
     # --- ELA tamper signal ---
     if tampering.get("suspicious_regions_detected"):
         checks.append(_verified_absent("No ELA tampering signal", f"Suspicious regions detected: {tampering.get('suspicious_regions', [])}"))
-        red_flags.append("ELA analysis flagged suspicious image regions — possible digital editing")
+        red_flags.append("ELA analysis flagged suspicious image regions, possible digital editing")
     else:
         checks.append(_verified_present("No ELA tampering signal", "ELA analysis found no suspicious regions"))
 
@@ -255,8 +247,8 @@ def _checks_passport(
     if mrz:
         checks.append(_verified_present("Machine-Readable Zone (MRZ) detected", f"{len(mrz)} MRZ line(s) found"))
     else:
-        checks.append(_verified_absent("Machine-Readable Zone (MRZ)", "MRZ lines not detected by OCR — check image quality"))
-        red_flags.append("MRZ not detected — required on all Indian passports")
+        checks.append(_verified_absent("Machine-Readable Zone (MRZ)", "MRZ lines not detected by OCR, check image quality"))
+        red_flags.append("MRZ not detected, required on all Indian passports")
 
     for field_name, label in [("name", "Holder name"), ("dob", "Date of birth"), ("nationality", "Nationality field"), ("issue_date", "Issue date"), ("expiry_date", "Expiry date")]:
         if fields.get(field_name):
@@ -351,29 +343,25 @@ def _checks_unknown(
     checks: list[ParameterCheck] = []
     red_flags: list[str] = []
     checks.append(_verified_absent("Document type identification", "Could not confidently identify document type from OCR text"))
-    red_flags.append("Document type not recognised — cannot apply document-specific verification rules")
+    red_flags.append("Document type not recognised, cannot apply document-specific verification rules")
     if tampering.get("suspicious_regions_detected"):
         red_flags.append("ELA flagged suspicious image regions")
     return checks, red_flags, "low"
 
 
-# ---------------------------------------------------------------------------
 # Recommended next steps per document type
-# ---------------------------------------------------------------------------
 
 _NEXT_STEPS: dict[str, str] = {
     "aadhaar": "Verify the 12-digit number and QR code signature via the UIDAI resident portal (uidai.gov.in) or mAadhaar app before accepting",
     "pan": "Verify PAN status via the Income Tax e-filing portal 'Know Your PAN' feature; scan QR code with the Enhanced PAN QR Code Reader app (Protean/NSDL)",
     "passport": "Verify passport number + DOB via the Passport Seva portal (passportindia.gov.in) or mPassport Seva app; optionally cross-check via DigiLocker PVR",
     "voter_id": "Verify EPIC number via Electoral Search on the National Voter Service Portal (voters.eci.gov.in)",
-    "driving_licence": "Verify DL number + DOB via Sarathi Parivahan portal (parivahan.gov.in) — 'DL Search' tab",
+    "driving_licence": "Verify DL number + DOB via Sarathi Parivahan portal (parivahan.gov.in), 'DL Search' tab",
     "unknown": "Identify document type manually, then apply the appropriate official portal verification",
 }
 
 
-# ---------------------------------------------------------------------------
 # Public entry point
-# ---------------------------------------------------------------------------
 
 def verify_document(
     doc_type: str,
@@ -413,10 +401,10 @@ def verify_document(
     parameter_checks, red_flags, confidence = fn(extracted_fields, ocr_text, tampering, metadata)
 
     # Cross-document consistency note (can only be done programmatically if
-    # multiple documents are submitted — flag as not assessable for now)
+    # multiple documents are submitted, flag as not assessable for now)
     parameter_checks.append(_not_assessable(
         "Cross-document consistency (name/DOB/address vs. other IDs)",
-        "Only one document submitted — cross-checking against other ID documents requires additional uploads",
+        "Only one document submitted, cross-checking against other ID documents requires additional uploads",
     ))
 
     return VerificationResult(

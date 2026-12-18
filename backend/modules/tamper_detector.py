@@ -22,7 +22,7 @@ Pipeline
 Limitations (stated honestly for judges):
   • ELA can produce false positives on highly-compressed originals.
   • Screenshots and colour-calibrated photos may have uniform high ELA.
-  • The automated "suspicious" flag is a conservative heuristic — the
+  • The automated "suspicious" flag is a conservative heuristic, the
     visual heatmap is the primary forensic evidence.
 """
 
@@ -47,9 +47,7 @@ _AMPLIFICATION: int = 25
 _MIN_AREA_FRACTION: float = 1 / 500   # region must exceed 1/500th of image area
 
 
-# ---------------------------------------------------------------------------
 # Core ELA computation
-# ---------------------------------------------------------------------------
 
 def _compute_ela(original: Image.Image) -> tuple[np.ndarray, np.ndarray]:
     """Return (ela_gray, ela_colorjet_rgb) as uint8 numpy arrays.
@@ -60,7 +58,7 @@ def _compute_ela(original: Image.Image) -> tuple[np.ndarray, np.ndarray]:
     IMPORTANT: cv2.applyColorMap() returns an array in BGR channel order.
     We immediately convert to RGB so the array is correct for PIL/PNG/browser.
     Skipping this step causes the red and blue channels to be swapped in the
-    final image — making "hot" (tampered) pixels appear blue instead of red.
+    final image, making "hot" (tampered) pixels appear blue instead of red.
     """
     rgb = original.convert("RGB")
 
@@ -84,9 +82,7 @@ def _compute_ela(original: Image.Image) -> tuple[np.ndarray, np.ndarray]:
     return gray, color_jet_rgb
 
 
-# ---------------------------------------------------------------------------
 # Suspicious-region detection
-# ---------------------------------------------------------------------------
 
 def _find_suspicious_regions(
     gray: np.ndarray,
@@ -98,7 +94,7 @@ def _find_suspicious_regions(
     max_ela = int(gray.max())
     
     # If the maximum error value across the whole image is low (< 35),
-    # the image has uniform error levels (clean screenshot or photo) — no tampering.
+    # the image has uniform error levels (clean screenshot or photo), no tampering.
     if max_ela < 35:
         return [], max_ela
 
@@ -133,9 +129,7 @@ def _find_suspicious_regions(
     return regions, int(gray.max())
 
 
-# ---------------------------------------------------------------------------
 # Heatmap annotation
-# ---------------------------------------------------------------------------
 
 def _annotate(color_bgr: np.ndarray, regions: list[dict[str, int]]) -> np.ndarray:
     """Draw white bounding boxes and labels over suspicious regions."""
@@ -158,9 +152,7 @@ def _annotate(color_bgr: np.ndarray, regions: list[dict[str, int]]) -> np.ndarra
     return out
 
 
-# ---------------------------------------------------------------------------
 # Colour-legend bar
-# ---------------------------------------------------------------------------
 
 def _add_legend(color_rgb: np.ndarray) -> np.ndarray:
     """Append a slim JET colour legend bar at the bottom of the heatmap.
@@ -178,27 +170,25 @@ def _add_legend(color_rgb: np.ndarray) -> np.ndarray:
         col_bgr = cv2.applyColorMap(np.array([[val]], dtype=np.uint8), cv2.COLORMAP_JET)[0, 0]
         bar[:, x] = col_bgr[::-1]   # BGR → RGB by reversing the 3-element array
 
-    # Labels (white text — channel order doesn't affect white)
+    # Labels (white text, channel order doesn't affect white)
     cv2.putText(bar, "CLEAN", (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1)
     cv2.putText(bar, "TAMPERED", (w - 90, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1)
 
     return np.vstack([color_rgb, bar])
 
 
-# ---------------------------------------------------------------------------
 # Public API
-# ---------------------------------------------------------------------------
 
 def analyze_tampering(image_path: str) -> dict[str, Any]:
     """Run ELA on *image_path* and return structured results.
 
     Returns a dict with:
-      ela_image_base64        – PNG heatmap encoded as base64 string
-      suspicious_regions_detected – bool
-      region_count            – int
-      max_ela_value           – int (0-255); high values indicate tampering
-      suspicious_regions      – list of {x, y, w, h, area}
-      verdict                 – plain-English summary
+      ela_image_base64        - PNG heatmap encoded as base64 string
+      suspicious_regions_detected - bool
+      region_count            - int
+      max_ela_value           - int (0-255); high values indicate tampering
+      suspicious_regions      - list of {x, y, w, h, area}
+      verdict                 - plain-English summary
     """
     try:
         original = Image.open(image_path)
@@ -211,7 +201,7 @@ def analyze_tampering(image_path: str) -> dict[str, Any]:
     annotated = _annotate(color_rgb, regions)
     with_legend = _add_legend(annotated)
 
-    # Use PIL to encode as PNG — cv2.imencode treats arrays as BGR and would
+    # Use PIL to encode as PNG, cv2.imencode treats arrays as BGR and would
     # re-swap channels, undoing the RGB conversion we applied above.
     pil_img = Image.fromarray(with_legend)
     pil_img.thumbnail((900, 900), Image.Resampling.LANCZOS)
@@ -222,12 +212,12 @@ def analyze_tampering(image_path: str) -> dict[str, Any]:
     suspicious = bool(regions)
     if suspicious:
         verdict = (
-            f"Possible tampering detected — {len(regions)} suspicious region(s) flagged "
+            f"Possible tampering detected, {len(regions)} suspicious region(s) flagged "
             f"(peak ELA value: {max_ela}/255)"
         )
     else:
         verdict = (
-            f"No large suspicious ELA region detected — image appears unmodified "
+            f"No large suspicious ELA region detected, image appears unmodified "
             f"(peak ELA value: {max_ela}/255)"
         )
 

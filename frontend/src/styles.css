@@ -1,10 +1,6 @@
-/* ==========================================================================
-   STITCH NEOBRUTAL — VERIFY.IN
-   Vibrant Authority Design System
-   Source: stitch_neobrutal_govdoc_identifier/vibrant_authority/DESIGN.md
-   ========================================================================== */
+/* VERA styles. Neobrutalist look: thick black borders, hard shadows, sharp corners. */
 
-/* ─── Stitch Color Tokens (exact from DESIGN.md / tailwind config) ────────── */
+/* Colors */
 :root {
   --surface:                   #fff8f8;
   --surface-dim:               #f2d2d8;
@@ -69,7 +65,7 @@
   --on-background:             #28161b;
   --surface-variant:           #fbdae1;
 
-  /* Stroke & Shadow — pure black, 100% opacity — core brutalist rule */
+  /* Stroke & Shadow, pure black, 100% opacity, core brutalist rule */
   --stroke:                    #000000;
   --shadow-hard:               6px 6px 0px 0px rgba(0,0,0,1);
   --shadow-hard-sm:            4px 4px 0px 0px rgba(0,0,0,1);
@@ -87,7 +83,7 @@
   --font-body:                 'JetBrains Mono', monospace;
 }
 
-/* ─── Material Symbols ────────────────────────────────────────────────────── */
+/* Material Symbols */
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined';
   font-weight: normal;
@@ -105,7 +101,7 @@
   vertical-align: middle;
 }
 
-/* ─── Global Reset ────────────────────────────────────────────────────────── */
+/* Global Reset */
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
@@ -127,7 +123,7 @@ body {
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
-  /* Dot pattern background (from screening_workshop code) */
+  /* Dot pattern background */
   background-image: radial-gradient(rgba(0,0,0,0.06) 1px, transparent 1px);
   background-size: 20px 20px;
 }
@@ -163,7 +159,7 @@ a {
   color: inherit;
 }
 
-/* ─── Brutalist Utility Classes (from all 4 screen code files) ──────────────── */
+/* Brutalist Utility Classes (from all 4 screen code files) */
 
 /* Level 2 card: 4px border + 6px hard black offset shadow */
 .brutal-border {
@@ -196,7 +192,7 @@ a {
 .rotate-pos2 { transform: rotate(2deg); }
 .rotate-pos3 { transform: rotate(3deg); }
 
-/* Sticker badge — rotated, hard border */
+/* Sticker badge, rotated, hard border */
 .sticker-badge {
   display: inline-block;
   border: 4px solid #000;
@@ -252,7 +248,7 @@ a {
   to { transform: rotate(360deg); }
 }
 
-/* ─── Typography Scale (exact from DESIGN.md) ───────────────────────────── */
+/* Typography Scale (exact from DESIGN.md) */
 
 .text-display {
   font-family: var(--font-display);
@@ -302,7 +298,7 @@ a {
   letter-spacing: 0.5px;
 }
 
-/* ─── Layout Shell ────────────────────────────────────────────────────────── */
+/* Layout Shell */
 
 .app-shell {
   display: flex;
@@ -310,7 +306,7 @@ a {
   min-height: 100vh;
 }
 
-/* ─── Top Nav Bar ─────────────────────────────────────────────────────────── */
+/* Top Nav Bar */
 
 .vera-nav {
   background-color: var(--background);
@@ -431,7 +427,7 @@ a {
   letter-spacing: 0.5px;
 }
 
-/* ─── Side Nav (desktop) ─────────────────────────────────────────────────── */
+/* Side Nav (desktop) */
 
 .vera-sidenav {
   width: 256px;
@@ -459,7 +455,7 @@ a {
   box-shadow: 6px 0 0 #000, 10px 0 0 var(--primary);
 }
 
-/* ─── Sidenav backdrop ───────────────────────────────────────────────────── */
+/* Sidenav backdrop */
 
 .vera-sidenav-backdrop {
   position: fixed;
@@ -481,7 +477,7 @@ a {
   to   { opacity: 1; }
 }
 
-/* ─── Hamburger button ───────────────────────────────────────────────────── */
+/* Hamburger button */
 
 .vera-hamburger {
   display: flex;
@@ -561,7 +557,7 @@ a {
   transform: rotate(-1deg);
 }
 
-/* ─── Main Content Area ──────────────────────────────────────────────────── */
+/* Main Content Area */
 
 .vera-main {
   flex: 1;
@@ -576,7 +572,7 @@ a {
   margin-left: 256px;
 }
 
-/* ─── Buttons (Chunky Brutalist Blocks) ──────────────────────────────────── */
+/* Buttons (Chunky Brutalist Blocks) */
 
 /* Primary button: Hot Pink + 4px black border + 6px hard shadow */
 .btn-primary {
@@ -599,12 +595,12 @@ a {
   width: 100%;
 }
 
-/* State: Hover — shadow shifts to Acid Green */
+/* State: Hover, shadow shifts to Acid Green */
 .btn-primary:hover:not(:disabled) {
   box-shadow: 6px 6px 0px 0px var(--scan-green);
 }
 
-/* State: Active/Press — translate 4px into page */
+/* State: Active/Press, translate 4px into page */
 .btn-primary:active:not(:disabled) {
   transform: translate(4px, 4px);
   box-shadow: 2px 2px 0px 0px #000;
@@ -678,7 +674,7 @@ a {
   box-shadow: 2px 2px 0px 0px #000;
 }
 
-/* ─── Cards (Level 2: 4px border + 6px shadow) ───────────────────────────── */
+/* Cards (Level 2: 4px border + 6px shadow) */
 
 .vera-card {
   border: 4px solid #000;
@@ -699,7 +695,7 @@ a {
   color: var(--on-tertiary);
 }
 
-/* ─── Input Fields ────────────────────────────────────────────────────────── */
+/* Input Fields */
 
 .vera-input {
   border: 4px solid #000;
@@ -745,7 +741,7 @@ a {
   z-index: 1;
 }
 
-/* ─── Risk Score Cards ────────────────────────────────────────────────────── */
+/* Risk Score Cards */
 
 .risk-badge {
   display: inline-block;
@@ -767,7 +763,7 @@ a {
   50%       { opacity: 0.7; }
 }
 
-/* ─── Upload Drop Zone ────────────────────────────────────────────────────── */
+/* Upload Drop Zone */
 
 .vera-dropzone {
   border: 4px solid #000;
@@ -830,7 +826,7 @@ a {
   font-size: 48px;
 }
 
-/* ─── Tables (High-density terminal manifest) ─────────────────────────────── */
+/* Tables (High-density terminal manifest) */
 
 .vera-table {
   width: 100%;
@@ -887,7 +883,7 @@ a {
   color: var(--on-error-container);
 }
 
-/* ─── Module Accordion Cards ──────────────────────────────────────────────── */
+/* Module Accordion Cards */
 
 .module-card {
   border: 4px solid #000;
@@ -979,7 +975,7 @@ a {
   box-shadow: var(--shadow-hard-sm);
 }
 
-/* ─── KV Data rows (dashed black horizontal rules, terminal manifest) ─────── */
+/* KV Data rows (dashed black horizontal rules, terminal manifest) */
 
 .kv-table {
   width: 100%;
@@ -1010,7 +1006,7 @@ a {
   width: 40%;
 }
 
-/* ─── Score/Risk block ────────────────────────────────────────────────────── */
+/* Score/Risk block */
 
 .score-block {
   background-color: var(--tertiary);
@@ -1031,7 +1027,7 @@ a {
   text-transform: uppercase;
 }
 
-/* Slanted diagonal ribbon badge (from forensic_analysis — FLAGGED ribbon) */
+/* Slanted diagonal ribbon badge */
 .ribbon {
   position: absolute;
   top: 24px;
@@ -1052,7 +1048,7 @@ a {
   box-shadow: 0 4px 0 #000;
 }
 
-/* ─── Dashboard Metric Cards ─────────────────────────────────────────────── */
+/* Dashboard Metric Cards */
 
 .metric-card {
   border: 4px solid #000;
@@ -1089,7 +1085,7 @@ a {
   color: var(--on-surface-variant);
 }
 
-/* ─── Page Section Headers (from all screens) ─────────────────────────────── */
+/* Page Section Headers (from all screens) */
 
 .section-step-badge {
   display: inline-block;
@@ -1106,12 +1102,12 @@ a {
   transform: rotate(1deg);
 }
 
-/* Yellow text-shadow on display headline (from screening_workshop) */
+/* Yellow text-shadow on display headline */
 .headline-yellow-shadow {
   text-shadow: 4px 4px 0px #feda57;
 }
 
-/* ─── Rotating Sticker Disk (from screening_workshop header) ─────────────── */
+/* Rotating Sticker Disk */
 
 .sticker-disk {
   position: relative;
@@ -1141,7 +1137,7 @@ a {
   justify-content: center;
 }
 
-/* ─── Tech Note Expander ──────────────────────────────────────────────────── */
+/* Tech Note Expander */
 
 .tech-note-btn {
   font-family: var(--font-body);
@@ -1179,7 +1175,7 @@ a {
   line-height: 1.4;
 }
 
-/* ─── ELA/Tamper Viewer ───────────────────────────────────────────────────── */
+/* ELA/Tamper Viewer */
 
 .ela-viewer-wrap {
   border: 4px solid #000;
@@ -1215,7 +1211,7 @@ a {
   background-color: var(--surface-variant);
 }
 
-/* ─── Highlight zone on document preview (forensic_analysis style) ─────── */
+/* Highlight zone on document preview () */
 
 .zone-green {
   border: 4px solid var(--scan-green);
@@ -1249,7 +1245,7 @@ a {
   padding: 2px 6px;
 }
 
-/* ─── Warning / Notice Banner ─────────────────────────────────────────────── */
+/* Warning / Notice Banner */
 
 .vera-notice {
   border: 4px solid #000;
@@ -1271,7 +1267,7 @@ a {
   border-left: 8px solid var(--error);
 }
 
-/* ─── Screen Grid Layouts ─────────────────────────────────────────────────── */
+/* Screen Grid Layouts */
 
 .upload-grid {
   display: grid;
@@ -1301,18 +1297,18 @@ a {
   margin-bottom: 32px;
 }
 
-/* ─── Responsive ─────────────────────────────────────────────────────────── */
+/* Responsive */
 
 @media (max-width: 1024px) {
   .vera-main {
-    margin-left: 0 !important;  /* sidenav overlays on mobile — never push content */
+    margin-left: 0 !important;  /* sidenav overlays on mobile, never push content */
     padding: var(--space-mobile);
     padding-bottom: 80px;
   }
   .vera-main.sidenav-open {
     margin-left: 0 !important;  /* override the desktop push behaviour */
   }
-  /* Keep sidenav in DOM — translateX handles show/hide — remove display:none */
+  /* Keep sidenav in DOM, translateX handles show/hide, remove display:none */
   .vera-sidenav {
     display: flex;
   }
@@ -1365,7 +1361,7 @@ a {
 }
 
 /* ==========================================================================
-   VERA OS — BOOT SEQUENCE OPENING ANIMATION STYLES
+   VERA OS, BOOT SEQUENCE OPENING ANIMATION STYLES
    ========================================================================== */
 
 .boot-screen {

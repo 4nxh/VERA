@@ -1,15 +1,15 @@
-"""Generate synthetic test documents for SIH26188 demonstration.
+"""Generate synthetic test documents for trying VERA.
 
 Produces four clearly watermarked sample files in this directory:
 
-  sample_valid.jpg              – Aadhaar-style card, Verhoeff-valid number,
+  sample_valid.jpg              - Aadhaar-style card, Verhoeff-valid number,
                                   clean JPEG (no editing artefacts)
-  sample_tampered.jpg           – Same base but with a photo patch saved at
-                                  a very different JPEG quality — ELA will
+  sample_tampered.jpg           - Same base but with a photo patch saved at
+                                  a very different JPEG quality, ELA will
                                   visibly flag the substituted region
-  sample_invalid_checksum.jpg   – Aadhaar-style card whose last digit is
+  sample_invalid_checksum.jpg   - Aadhaar-style card whose last digit is
                                   deliberately wrong (Verhoeff check fails)
-  sample_pan_valid.jpg          – PAN-style card with a format-valid PAN number
+  sample_pan_valid.jpg          - PAN-style card with a format-valid PAN number
 
 IMPORTANT
 ---------
@@ -33,25 +33,17 @@ from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageFont
 
-# ---------------------------------------------------------------------------
 # Allow running as a top-level script (adds the backend directory to sys.path)
-# ---------------------------------------------------------------------------
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from modules.checksum_validator import _verhoeff_check_digit  # noqa: E402
 
-# ---------------------------------------------------------------------------
 # Output directory
-# ---------------------------------------------------------------------------
 OUT = Path(__file__).parent
 
-# ---------------------------------------------------------------------------
 # Canvas dimensions
-# ---------------------------------------------------------------------------
 W, H = 1200, 760
 
-# ---------------------------------------------------------------------------
 # Colour palette
-# ---------------------------------------------------------------------------
 BG_AADHAAR = "#f0ede4"
 BG_PAN = "#fafaf5"
 HEADER_BG_AADHAAR = "#1a3a5c"
@@ -66,9 +58,7 @@ RULE_COLOR = "#cccccc"
 ACCENT_AADHAAR = "#e8a020"
 
 
-# ---------------------------------------------------------------------------
 # Font helper
-# ---------------------------------------------------------------------------
 
 def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     """Return the best TrueType font available at *size*."""
@@ -118,11 +108,9 @@ def _make_fonts() -> _Fonts:
     )
 
 
-# ---------------------------------------------------------------------------
 # Watermark
-# ---------------------------------------------------------------------------
 
-_WATERMARK_TEXT = "SAMPLE — FOR SIH DEMONSTRATION ONLY — NOT A REAL DOCUMENT"
+_WATERMARK_TEXT = "SAMPLE DOCUMENT - NOT A REAL DOCUMENT"
 
 
 def _apply_watermark(image: Image.Image, fonts: _Fonts) -> Image.Image:
@@ -138,9 +126,7 @@ def _apply_watermark(image: Image.Image, fonts: _Fonts) -> Image.Image:
     return combined.convert("RGB")
 
 
-# ---------------------------------------------------------------------------
 # Shared drawing primitives
-# ---------------------------------------------------------------------------
 
 def _rule(draw: ImageDraw.ImageDraw, y: int, x0: int = 30, x1: int = W - 30) -> None:
     draw.line((x0, y, x1, y), fill=RULE_COLOR, width=1)
@@ -167,62 +153,58 @@ def _photo_placeholder(
     draw.text((x + w // 2 - 22, y + h // 2 - 12), "PHOTO", font=fonts.label, fill="#668899")
 
 
-# ---------------------------------------------------------------------------
 # Aadhaar-style card
-# ---------------------------------------------------------------------------
 
 def _draw_aadhaar(aadhaar_number: str, fonts: _Fonts) -> Image.Image:
     img = Image.new("RGB", (W, H), BG_AADHAAR)
     d = ImageDraw.Draw(img)
 
-    # ── Header ──────────────────────────────────────────────────────────────
+    # Header
     d.rectangle((0, 0, W, 90), fill=HEADER_BG_AADHAAR)
     d.text((30, 16), "Government of India", font=fonts.h1, fill=HEADER_FG)
     d.text((30, 56), "Unique Identification Authority of India  ·  uidai.gov.in",
            font=fonts.label, fill="#a0c0d8")
 
-    # ── Sub-header band ──────────────────────────────────────────────────────
+    # Sub-header band
     d.rectangle((0, 90, W, 130), fill="#e0eaf5")
     d.text((30, 100), "AADHAAR", font=fonts.h2, fill=HEADER_BG_AADHAAR)
     d.text((200, 106), "Unique Identity Document", font=fonts.small, fill="#445566")
 
-    # ── Photo box (left column) ──────────────────────────────────────────────
+    # Photo box (left column)
     _photo_placeholder(d, 40, 150, 240, 310, fonts)
 
-    # ── Aadhaar number badge below photo ─────────────────────────────────────
+    # Aadhaar number badge below photo
     formatted = f"{aadhaar_number[:4]}  {aadhaar_number[4:8]}  {aadhaar_number[8:]}"
     d.rectangle((40, 475, 280, 518), fill=HEADER_BG_AADHAAR)
     d.text((52, 484), formatted, font=fonts.h2, fill=HEADER_FG)
 
-    # ── Fields (right column) ────────────────────────────────────────────────
+    # Fields (right column)
     fx, y = 340, 155
     y = _field(d, fx, y, "Name", "DEMO CITIZEN", fonts)
     y = _field(d, fx, y, "Date of Birth", "01/01/1990", fonts)
     y = _field(d, fx, y, "Gender", "MALE", fonts)
     _rule(d, y - 8, x0=fx)
     y = _field(d, fx, y, "Address",
-               "123, Sample Lane, Demo District\nDemo City, Demo State — 110001", fonts)
+               "123, Sample Lane, Demo District\nDemo City, Demo State, 110001", fonts)
 
-    # ── Footer ───────────────────────────────────────────────────────────────
+    # Footer
     d.rectangle((0, H - 52, W, H), fill=FOOTER_BG)
     _rule(d, H - 52)
     d.text((30, H - 36), "uidai.gov.in", font=fonts.small, fill="#445566")
     d.text((W - 420, H - 36),
-           "SYNTHETIC SAMPLE — Government of India — SIH26188 Demo",
+           "SYNTHETIC SAMPLE - Government of India style",
            font=fonts.small, fill="#999999")
 
     return img
 
 
-# ---------------------------------------------------------------------------
 # PAN-style card
-# ---------------------------------------------------------------------------
 
 def _draw_pan(pan_number: str, fonts: _Fonts) -> Image.Image:
     img = Image.new("RGB", (W, H), BG_PAN)
     d = ImageDraw.Draw(img)
 
-    # ── Header ──────────────────────────────────────────────────────────────
+    # Header
     d.rectangle((0, 0, W, 90), fill=HEADER_BG_PAN)
     d.text((30, 16), "Income Tax Department", font=fonts.h1, fill=HEADER_FG)
     d.text((30, 56), "Government of India  ·  incometaxindia.gov.in",
@@ -231,33 +213,31 @@ def _draw_pan(pan_number: str, fonts: _Fonts) -> Image.Image:
     d.rectangle((0, 90, W, 130), fill="#f5e8e8")
     d.text((30, 100), "PERMANENT ACCOUNT NUMBER CARD", font=fonts.small, fill=HEADER_BG_PAN)
 
-    # ── Photo box ────────────────────────────────────────────────────────────
+    # Photo box
     _photo_placeholder(d, 40, 150, 200, 260, fonts)
 
-    # ── PAN number badge ─────────────────────────────────────────────────────
+    # PAN number badge
     d.rectangle((40, 425, 440, 468), fill=HEADER_BG_PAN)
     d.text((55, 434), f"PAN:  {pan_number}", font=fonts.h2, fill=HEADER_FG)
 
-    # ── Fields ───────────────────────────────────────────────────────────────
+    # Fields
     fx, y = 280, 155
     y = _field(d, fx, y, "Name", "DEMO CITIZEN", fonts)
     y = _field(d, fx, y, "Father's Name", "FATHER OF DEMO CITIZEN", fonts)
     y = _field(d, fx, y, "Date of Birth", "01/01/1990", fonts)
 
-    # ── Footer ───────────────────────────────────────────────────────────────
+    # Footer
     d.rectangle((0, H - 52, W, H), fill=FOOTER_BG)
     _rule(d, H - 52)
     d.text((30, H - 36), "incometaxindia.gov.in", font=fonts.small, fill=HEADER_BG_PAN)
     d.text((W - 420, H - 36),
-           "SYNTHETIC SAMPLE — Income Tax Dept — SIH26188 Demo",
+           "SYNTHETIC SAMPLE - Income Tax Dept style",
            font=fonts.small, fill="#999999")
 
     return img
 
 
-# ---------------------------------------------------------------------------
 # ELA tamper patch
-# ---------------------------------------------------------------------------
 
 def _build_patch_low_quality(fonts: _Fonts) -> Image.Image:
     """Create a visually distinct photo-area replacement patch.
@@ -279,9 +259,7 @@ def _build_patch_low_quality(fonts: _Fonts) -> Image.Image:
     return Image.open(buf).convert("RGB")
 
 
-# ---------------------------------------------------------------------------
 # Public generator functions
-# ---------------------------------------------------------------------------
 
 def generate_valid_aadhaar(out_path: Path, fonts: _Fonts) -> None:
     """Clean Aadhaar-style card with a Verhoeff-valid number."""
@@ -301,35 +279,35 @@ def generate_tampered_aadhaar(out_path: Path, fonts: _Fonts) -> None:
     Three-step process:
     1. Render + save at quality=95 (establishes a uniform JPEG block history).
     2. Reload and paste a quality=25 patch over the photo area.
-    3. Watermark and save at quality=95 — the pasted region now has
+    3. Watermark and save at quality=95, the pasted region now has
        mismatched JPEG compression history, which ELA will flag as suspicious.
     """
     prefix = "12345678901"
     check = _verhoeff_check_digit(prefix)
     number = prefix + str(check)
 
-    # Step 1 — render clean base at high quality
+    # Step 1, render clean base at high quality
     base = _draw_aadhaar(number, fonts)
     tmp_path = out_path.with_name("_tmp_ela_base.jpg")
     base.save(tmp_path, format="JPEG", quality=95)
 
-    # Step 2 — reload and paste the low-quality patch
+    # Step 2, reload and paste the low-quality patch
     composite = Image.open(tmp_path).convert("RGB")
     tmp_path.unlink()
     patch = _build_patch_low_quality(fonts)
     composite.paste(patch, (40, 150))   # photo region coordinates
 
-    # Step 3 — watermark and save
+    # Step 3, watermark and save
     wm = _apply_watermark(composite, fonts)
     wm.save(out_path, format="JPEG", quality=95, optimize=True)
-    print(f"  ✔  {out_path.name:<40} Photo region tampered — ELA WILL FLAG")
+    print(f"  ✔  {out_path.name:<40} Photo region tampered, ELA WILL FLAG")
 
 
 def generate_invalid_checksum_aadhaar(out_path: Path, fonts: _Fonts) -> None:
     """Aadhaar-style card with a deliberately wrong Verhoeff check digit."""
     prefix = "12345678901"
     valid_check = _verhoeff_check_digit(prefix)
-    bad_check = (valid_check + 1) % 10      # off by one — will always fail
+    bad_check = (valid_check + 1) % 10      # off by one, will always fail
     number = prefix + str(bad_check)
 
     base = _draw_aadhaar(number, fonts)
@@ -337,7 +315,7 @@ def generate_invalid_checksum_aadhaar(out_path: Path, fonts: _Fonts) -> None:
     wm.save(out_path, format="JPEG", quality=95, optimize=True)
     print(
         f"  ✔  {out_path.name:<40} Aadhaar: {number}  "
-        f"(check digit {bad_check} — should be {valid_check}  → Verhoeff FAILS)"
+        f"(check digit {bad_check}, should be {valid_check}  → Verhoeff FAILS)"
     )
 
 
@@ -357,12 +335,10 @@ def generate_valid_pan(out_path: Path, fonts: _Fonts) -> None:
     print(f"  ✔  {out_path.name:<40} PAN: {pan}  (format VALID, holder type: Individual)")
 
 
-# ---------------------------------------------------------------------------
 # Entry point
-# ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    print("\nSIH26188 — Synthetic Test Document Generator")
+    print("\nVERA synthetic test document generator")
     print("=" * 60)
     fonts = _make_fonts()
     generate_valid_aadhaar(OUT / "sample_valid.jpg", fonts)
@@ -372,6 +348,6 @@ if __name__ == "__main__":
     print("=" * 60)
     print(f"All samples written to: {OUT}")
     print(
-        "\nReminder: these are wholly fictitious documents for SIH26188"
+        "\nReminder: these are wholly fictitious documents"
         " demonstration only.\nDo not use real personal data with this system.\n"
     )

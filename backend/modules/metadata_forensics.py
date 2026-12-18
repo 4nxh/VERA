@@ -2,11 +2,11 @@
 
 Checks performed
 ----------------
-1. Editing-software detection — scans Software and ProcessingSoftware EXIF tags for signatures of tools like
+1. Editing-software detection, scans Software and ProcessingSoftware EXIF tags for signatures of tools like
    Photoshop, GIMP, Canva, etc.
-2. Timestamp anomaly — flags when DateTime (modify) precedes
+2. Timestamp anomaly, flags when DateTime (modify) precedes
    DateTimeOriginal (capture).
-3. Missing camera metadata — genuine phone/camera photos carry Make and
+3. Missing camera metadata, genuine phone/camera photos carry Make and
    Model; screenshots and digital document files typically do not.
 
 All EXIF tag IDs are resolved to human-readable names via PIL.ExifTags.TAGS
@@ -25,9 +25,7 @@ from PIL.ExifTags import TAGS
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
 # Constants
-# ---------------------------------------------------------------------------
 
 _EDITING_SIGNATURES: tuple[str, ...] = (
     "photoshop",
@@ -57,9 +55,7 @@ _CAMERA_TAGS: frozenset[str] = frozenset({"Make", "Model", "LensMake", "LensMode
 _EXIF_DT_FMT = "%Y:%m:%d %H:%M:%S"
 
 
-# ---------------------------------------------------------------------------
 # EXIF extraction
-# ---------------------------------------------------------------------------
 
 def _resolve_exif(image: Image.Image) -> dict[str, str]:
     """Return {tag_name: str_value} for all EXIF entries in *image*."""
@@ -74,9 +70,7 @@ def _resolve_exif(image: Image.Image) -> dict[str, str]:
     return resolved
 
 
-# ---------------------------------------------------------------------------
 # Individual checks
-# ---------------------------------------------------------------------------
 
 def _detect_software(exif: dict[str, str]) -> tuple[str | None, bool]:
     """Return (software_tag_value, is_editing_tool).
@@ -114,23 +108,21 @@ def _check_timestamp_anomaly(
     return False, None
 
 
-# ---------------------------------------------------------------------------
 # Public API
-# ---------------------------------------------------------------------------
 
 def analyze_metadata(image_path: str) -> dict[str, Any]:
     """Extract and forensically evaluate EXIF metadata from *image_path*.
 
     Returns a dict with:
-      exif_present              – bool
-      editing_software_detected – str | None   (the software tag value, if it's an editor)
-      software_tag              – str | None   (raw software tag, regardless of type)
-      timestamp_anomaly         – bool
-      timestamp_detail          – str | None
-      has_camera_metadata       – bool
-      flags                     – list[str]  (human-readable flag descriptions)
-      verdict                   – plain-English summary string
-      exif_fields               – dict[str, str]  (all resolved EXIF tags)
+      exif_present              - bool
+      editing_software_detected - str | None   (the software tag value, if it's an editor)
+      software_tag              - str | None   (raw software tag, regardless of type)
+      timestamp_anomaly         - bool
+      timestamp_detail          - str | None
+      has_camera_metadata       - bool
+      flags                     - list[str]  (human-readable flag descriptions)
+      verdict                   - plain-English summary string
+      exif_fields               - dict[str, str]  (all resolved EXIF tags)
     """
     try:
         with Image.open(image_path) as image:
@@ -155,13 +147,13 @@ def analyze_metadata(image_path: str) -> dict[str, Any]:
 
     # Build verdict
     if editing_software_detected:
-        verdict = f"FLAG — editing software signature found: {editing_software_detected}"
+        verdict = f"FLAG, editing software signature found: {editing_software_detected}"
     elif timestamp_anomaly and timestamp_detail:
-        verdict = f"FLAG — timestamp anomaly: {timestamp_detail}"
+        verdict = f"FLAG, timestamp anomaly: {timestamp_detail}"
     elif not exif_present:
-        verdict = "UNAVAILABLE — no EXIF metadata to assess"
+        verdict = "UNAVAILABLE, no EXIF metadata to assess"
     else:
-        verdict = "PASS — no metadata red flags detected"
+        verdict = "PASS, no metadata red flags detected"
 
     return {
         "exif_present": exif_present,

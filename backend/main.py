@@ -1,15 +1,15 @@
-"""SIH26188 Document Screening API — FastAPI application.
+"""VERA Document Screening API, FastAPI application.
 
 Routes
 ------
-GET  /api/health                  – liveness check
-POST /api/extract                 – Module 1: OCR field extraction
-POST /api/analyze-tampering       – Module 3: ELA tamper detection
-POST /api/analyze-metadata        – Module 4: EXIF metadata forensics
-POST /api/face-match              – Module 5: face match (stub)
-POST /api/screen-document         – orchestrator: runs all modules, persists result
-GET  /api/cases                   – list all past screenings (descending date)
-GET  /api/cases/{case_id}         – full detail for a single screening
+GET  /api/health                  - liveness check
+POST /api/extract                 - Module 1: OCR field extraction
+POST /api/analyze-tampering       - Module 3: ELA tamper detection
+POST /api/analyze-metadata        - Module 4: EXIF metadata forensics
+POST /api/face-match              - Module 5: face match (stub)
+POST /api/screen-document         - orchestrator: runs all modules, persists result
+GET  /api/cases                   - list all past screenings (descending date)
+GET  /api/cases/{case_id}         - full detail for a single screening
 """
 
 from __future__ import annotations
@@ -48,19 +48,15 @@ from .modules.tamper_detector import analyze_tampering
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
 # Database bootstrap
-# ---------------------------------------------------------------------------
 
 if not HOSTED:
     Base.metadata.create_all(bind=engine)
 
-# ---------------------------------------------------------------------------
 # App + CORS
-# ---------------------------------------------------------------------------
 
 app = FastAPI(
-    title="SIH26188 — Identity Document Screening API",
+    title="VERA Identity Document Screening API",
     description=(
         "Forensic pipeline that screens Aadhaar, PAN, Passport, and Driving "
         "Licence images for signs of tampering or forgery without accessing "
@@ -82,19 +78,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ---------------------------------------------------------------------------
 # Risk scoring weights (must sum to 100 when all signals fire)
-# ---------------------------------------------------------------------------
 
 _WEIGHT_CHECKSUM_FAIL = 40
 _WEIGHT_TAMPERING = 35
 _WEIGHT_METADATA_FLAG = 15
-_WEIGHT_FACE_MISMATCH = 10  # reserved — face match is a stub
+_WEIGHT_FACE_MISMATCH = 10  # reserved, face match is a stub
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 _SCREENING_VERSION = 3
 _pdf_lock = Lock()
@@ -180,12 +172,12 @@ def _save_upload(upload: UploadFile) -> str:
             detail=f"Unsupported file type {suffix!r}. Accepted: JPEG, PNG, PDF.",
         )
 
-    tmp = Path(tempfile.gettempdir()) / f"sih26188-{uuid.uuid4()}{suffix}"
+    tmp = Path(tempfile.gettempdir()) / f"vera-{uuid.uuid4()}{suffix}"
     with tmp.open("wb") as fh:
         shutil.copyfileobj(upload.file, fh)
     logger.info("Saved raw upload to %s (%d bytes)", tmp, tmp.stat().st_size)
 
-    # PDF path — convert first page to JPEG, delete the raw PDF
+    # PDF path, convert first page to JPEG, delete the raw PDF
     if suffix == ".pdf":
         try:
             img_path = _pdf_to_image(tmp)
@@ -224,21 +216,21 @@ def _compute_risk_score(
 ) -> tuple[int, str]:
     """Combine module outputs into a single 0-100 risk score.
 
-    tamper_weight (0.0–1.0) is supplied by the provenance module to
+    tamper_weight (0.0-1.0) is supplied by the provenance module to
     downgrade ELA/tamper contribution when the image source makes ELA
     unreliable (e.g. heavily compressed WhatsApp forwards).
     """
     score = 0
 
-    # Checksum failure — only meaningful when the doc type was actually identified
+    # Checksum failure, only meaningful when the doc type was actually identified
     if doc_type != "unknown" and not checksum.get("checksum_valid", True):
         score += _WEIGHT_CHECKSUM_FAIL
 
-    # ELA tamper signal — weighted by provenance confidence
+    # ELA tamper signal, weighted by provenance confidence
     if tampering.get("suspicious_regions_detected"):
         score += int(_WEIGHT_TAMPERING * tamper_weight)
 
-    # Metadata red flags — editing software OR timestamp anomaly
+    # Metadata red flags, editing software OR timestamp anomaly
     if metadata.get("editing_software_detected") or metadata.get("timestamp_anomaly"):
         score += _WEIGHT_METADATA_FLAG
 
@@ -266,12 +258,12 @@ def _run_screening(image_path: str) -> dict:
             "Upload a clear Aadhaar card, PAN card, Indian passport or driving licence with readable ID details."
         )
 
-    # Stage 0 — Provenance detection (runs before OCR so preprocessing is informed)
+    # Stage 0, Provenance detection (runs before OCR so preprocessing is informed)
     provenance = detect_provenance(image_path)
     tw = tamper_weight_modifier(provenance)
     ocr_cap = ocr_confidence_cap(provenance)
 
-    # Module 1 — OCR (provenance-aware preprocessing applied inside extract_document)
+    # Module 1, OCR (provenance-aware preprocessing applied inside extract_document)
     doc_type: str = ocr["detected_doc_type"]
     fields: dict = ocr["extracted_fields"]
 
@@ -280,20 +272,20 @@ def _run_screening(image_path: str) -> dict:
     effective_confidence = round(min(raw_ocr_confidence, ocr_cap), 3)
     ocr = {**ocr, "confidence": effective_confidence, "raw_confidence": raw_ocr_confidence}
 
-    # Module 2 — Checksum / format validation
+    # Module 2, Checksum / format validation
     checksum = validate_document_number(
         doc_type,
         fields.get("id_number"),
         fields.get("mrz_lines"),
     )
 
-    # Module 3 — ELA tamper detection
+    # Module 3, ELA tamper detection
     tampering = analyze_tampering(image_path)
 
-    # Module 4 — Metadata forensics
+    # Module 4, Metadata forensics
     metadata = analyze_metadata(image_path)
 
-    # Module 5 — Document-specific verification
+    # Module 5, Document-specific verification
     verification = verify_document(
         doc_type=doc_type,
         extracted_fields=fields,
@@ -340,19 +332,17 @@ def _run_screening(image_path: str) -> dict:
     }
 
 
-# ---------------------------------------------------------------------------
 # Routes
-# ---------------------------------------------------------------------------
 
 @app.get("/api/health", tags=["infrastructure"])
 def health() -> dict:
     """Liveness check."""
-    return {"status": "ok", "service": "SIH26188 document screening", "version": "1.0.0"}
+    return {"status": "ok", "service": "VERA document screening", "version": "1.0.0"}
 
 
 @app.post("/api/extract", tags=["modules"])
 def extract(file: Annotated[UploadFile, File(description="JPEG or PNG document image")]):
-    """Module 1 — OCR field extraction."""
+    """Module 1, OCR field extraction."""
     path = _save_upload(file)
     try:
         return extract_document(path)
@@ -362,7 +352,7 @@ def extract(file: Annotated[UploadFile, File(description="JPEG or PNG document i
 
 @app.post("/api/analyze-tampering", tags=["modules"])
 def tampering_endpoint(file: Annotated[UploadFile, File(description="JPEG or PNG document image")]):
-    """Module 3 — ELA tamper detection."""
+    """Module 3, ELA tamper detection."""
     path = _save_upload(file)
     try:
         return analyze_tampering(path)
@@ -372,7 +362,7 @@ def tampering_endpoint(file: Annotated[UploadFile, File(description="JPEG or PNG
 
 @app.post("/api/analyze-metadata", tags=["modules"])
 def metadata_endpoint(file: Annotated[UploadFile, File(description="JPEG or PNG document image")]):
-    """Module 4 — EXIF metadata forensics."""
+    """Module 4, EXIF metadata forensics."""
     path = _save_upload(file)
     try:
         return analyze_metadata(path)
@@ -385,7 +375,7 @@ async def face_match_endpoint(
     document: Annotated[UploadFile, File(description="Document image")],
     selfie: Annotated[UploadFile, File(description="Live selfie image")],
 ):
-    """Module 5 — Face match (stub; returns not-implemented response)."""
+    """Module 5, Face match (stub; returns not-implemented response)."""
     if HOSTED:
         raise HTTPException(501, "Face matching is unavailable.")
     doc_path = _save_upload(document)
@@ -399,7 +389,7 @@ async def face_match_endpoint(
 
 @app.post("/api/screen-document", tags=["screening"])
 def screen_document(file: Annotated[UploadFile, File(description="JPEG or PNG document image")]):
-    """Orchestrator — run all modules, score, persist, and return full result."""
+    """Orchestrator, run all modules, score, persist, and return full result."""
     path = _save_upload(file)
     try:
         result = _run_screening(path)
@@ -426,7 +416,7 @@ def screen_document(file: Annotated[UploadFile, File(description="JPEG or PNG do
         session.commit()
 
     logger.info(
-        "Screening complete — case_id=%s doc_type=%s risk=%s/%s",
+        "Screening complete, case_id=%s doc_type=%s risk=%s/%s",
         case_id,
         result["module_results"]["ocr"]["detected_doc_type"],
         result["overall_risk_score"],

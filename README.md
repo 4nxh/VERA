@@ -4,61 +4,46 @@
 
 # VERA
 
-VERA is a web based identity document screening prototype. It helps a reviewer decide whether an Indian identity document looks consistent enough to pass a first check, or whether it should be flagged for a closer look.
+VERA is a small web app I built to screen Indian identity documents. You upload an Aadhaar, PAN, passport or driving licence, and it tells you whether the document looks consistent or whether something feels off and needs a closer look.
 
-You upload one document, run the screening, and get a case summary with the extracted details, a risk category, and a score. Past screenings from the same browser tab stay available in the History view, so a reviewer can search and revisit earlier cases.
+It is a screening tool, not a verdict. It cannot check any government database, so a clean result here does not prove a document is real.
 
 ## Screenshots
 
-**Upload a document and run screening**
-
 ![VERA upload screen](docs/images/vera-upload.jpg)
-
-**Screening result with risk score and checks**
 
 ![VERA analysis report](docs/images/vera-result.jpg)
 
-**Case history for the current browser tab**
-
 ![VERA history screen](docs/images/vera-history.jpg)
 
-## Supported documents
+## What it checks
 
-- **Aadhaar Card**, with Verhoeff checksum validation
-- **PAN Card**, with format validation
-- **Passport**, with ICAO 9303 machine readable zone validation
-- **Driving Licence**, with format scanning
+Every upload goes through four checks:
 
-## What VERA checks
+1. OCR reads the name, document number and other fields off the image.
+2. The ID number is validated against its format. Aadhaar gets the Verhoeff checksum, passport gets the MRZ check digits, PAN and licence get format checks.
+3. The photo region is scanned for editing using error level analysis, which is good at spotting pasted patches.
+4. File metadata is inspected for traces of editing software.
 
-Four checks run on every screening:
+The results are combined into a risk score and a case summary. Screenings from the same browser tab show up in the History view, where you can search past cases.
 
-1. **Text reading** reads the name, document number, and other key fields from the document image.
-2. **ID number check** verifies that the document number follows its official format, including checksum and machine readable zone rules where they apply.
-3. **Photo tampering scan** looks for edited or pasted regions using error level analysis.
-4. **Hidden file details** inspects file metadata for fingerprints left by editing software.
+Uploads can be JPEG, PNG or a single page PDF, up to 4 MiB. There are fictional sample documents in the app, so you can try the whole flow without touching real personal data. The sample generator lives in `backend/sample_docs/` if you want to make your own.
 
-The findings are combined into a risk result, so documents with inconsistencies stand out as flagged for review instead of blending in with clean ones.
+## Running it
 
-## How it works
+Frontend is React and Vite in `frontend/`, backend is Python and FastAPI in `backend/` with OpenCV, Pillow and NumPy doing the image work.
 
-1. Open the Upload view and add a document. VERA accepts JPEG, PNG, or a single page PDF, up to 4 MiB.
-2. Select **Run Screening** and wait for the checks to finish.
-3. Review the case summary, including the document type, extracted subject and ID number, risk category, and score.
-4. Open the History view to see total screenings, flagged cases, low risk share, and average scan time for the current browser tab, or search past cases by name or document number.
+```bash
+cd frontend && npm install && npm run dev
+```
 
-## Try it with sample documents
+```bash
+cd backend && pip install -r requirements.txt && uvicorn main:app --reload
+```
 
-The app includes fictional sample documents, so you can try the full flow without using real personal data. Samples cover genuine and tampered variants across the supported document types.
+Deployed on Vercel, with the API served through `api/vera.py`.
 
-## Privacy and limitations
+## Notes
 
-- Uploads are processed on the VERA server. Only the case summary is saved in the current browser tab.
-- Case history is kept per browser tab. There are no accounts, and history does not follow you across devices or browsers.
-- VERA is a preliminary screening tool for review. Its findings do not establish whether a document is authentic, and it does not check any live government database.
-
-## Tech stack
-
-- **Frontend:** React and Vite, in `frontend/`
-- **Backend:** Python and FastAPI, in `backend/`, with OCR, OpenCV, Pillow, and NumPy for document analysis
-- **Deployment:** Vercel, serving the built frontend and the API through `api/vera.py`
+- Case history is kept in the browser tab only. No accounts, nothing follows you across devices.
+- OCR quality depends a lot on the photo. Blurry or tilted uploads will get flagged for low read confidence, which is the honest answer anyway.

@@ -28,7 +28,7 @@ function _fetchWithTimeout(url, options, timeoutMs = 60000) {
     .then(res => { clearTimeout(timer); return res; })
     .catch(err => {
       clearTimeout(timer);
-      if (err.name === 'AbortError') throw new Error('Request timed out. The backend may still be loading OCR models — try again in a few seconds.');
+      if (err.name === 'AbortError') throw new Error('Request timed out. The backend may still be loading OCR models, try again in a few seconds.');
       throw err;
     });
 }
