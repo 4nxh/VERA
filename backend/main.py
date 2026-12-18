@@ -1,0 +1,404 @@
+"""SIH26188 Document Screening API — FastAPI application.
+
+Routes
+------
+GET  /api/health                  – liveness check
+POST /api/extract                 – Module 1: OCR field extraction
+POST /api/analyze-tampering       – Module 3: ELA tamper detection
+POST /api/analyze-metadata        – Module 4: EXIF metadata forensics
+POST /api/face-match              – Module 5: face match (stub)
+POST /api/screen-document         – orchestrator: runs all modules, persists result
+GET  /api/cases                   – list all past screenings (descending date)
+GET  /api/cases/{case_id}         – full detail for a single screening
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import shutil
+import tempfile
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+
+from .database import Base, SessionLocal, engine
+from .models import ScreeningCase
+from .modules.checksum_validator import validate_document_number
+from .modules.document_verifier import verify_document
+from .modules.face_match import match_faces
+from .modules.image_provenance import detect_provenance, ocr_confidence_cap, tamper_weight_modifier
+from .modules.metadata_forensics import analyze_metadata
+from .modules.ocr_extractor import extract_document
+from .modules.tamper_detector import analyze_tampering
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Database bootstrap
+# ---------------------------------------------------------------------------
+
+Base.metadata.create_all(bind=engine)
+
+# ---------------------------------------------------------------------------
+# App + CORS
+# ---------------------------------------------------------------------------
+
+app = FastAPI(
+    title="SIH26188 — Identity Document Screening API",
+    description=(
+        "Forensic pipeline that screens Aadhaar, PAN, Passport, and Driving "
+        "Licence images for signs of tampering or forgery without accessing "
+        "any live government database."
+    ),
+    version="1.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ---------------------------------------------------------------------------
+# Risk scoring weights (must sum to 100 when all signals fire)
+# ---------------------------------------------------------------------------
+
+_WEIGHT_CHECKSUM_FAIL = 40
+_WEIGHT_TAMPERING = 35
+_WEIGHT_METADATA_FLAG = 15
+_WEIGHT_FACE_MISMATCH = 10  # reserved — face match is a stub
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+_ALLOWED_SUFFIXES = {".jpg", ".jpeg", ".png", ".pdf"}
+
+
+def _pdf_to_image(pdf_path: Path) -> Path:
+    """Render the first page of a PDF to a JPEG and return its path.
+
+    Uses pdf2image (poppler-based) if available, falls back to Pillow's PDF
+    renderer.  Raises HTTPException(400) if neither can handle the file.
+    """
+    out = pdf_path.with_suffix(".jpg")
+    # --- attempt 1: pdf2image (best quality, needs poppler) ---
+    try:
+        from pdf2image import convert_from_path  # type: ignore[import-untyped]
+        pages = convert_from_path(str(pdf_path), dpi=200, first_page=1, last_page=1)
+        if pages:
+            pages[0].convert("RGB").save(out, "JPEG", quality=92)
+            logger.info("pdf2image: rendered first page to %s", out)
+            return out
+    except ImportError:
+        logger.info("pdf2image not installed; trying Pillow PDF renderer.")
+    except Exception as exc:
+        logger.warning("pdf2image failed (%s); trying Pillow fallback.", exc)
+
+    # --- attempt 2: Pillow built-in PDF renderer (requires Pillow>=10 + libtiff) ---
+    try:
+        from PIL import Image as _Img
+        img = _Img.open(str(pdf_path))
+        img.seek(0)
+        img.convert("RGB").save(out, "JPEG", quality=92)
+        logger.info("Pillow PDF renderer: saved first page to %s", out)
+        return out
+    except Exception as exc:
+        logger.warning("Pillow PDF renderer failed (%s).", exc)
+
+    raise HTTPException(
+        status_code=400,
+        detail=(
+            "Could not render the PDF. Install pdf2image + poppler for full PDF support: "
+            "pip install pdf2image  (then install poppler-utils on the system)."
+        ),
+    )
+
+
+def _save_upload(upload: UploadFile) -> str:
+    """Persist the upload to a temp file ready for OCR.
+
+    For PDFs: renders the first page to JPEG using _pdf_to_image.
+    For images: converts to RGB and downscales to ≤1600px if needed.
+    """
+    suffix = Path(upload.filename or "document.jpg").suffix.lower()
+    if suffix not in _ALLOWED_SUFFIXES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type {suffix!r}. Accepted: JPEG, PNG, PDF.",
+        )
+
+    tmp = Path(tempfile.gettempdir()) / f"sih26188-{uuid.uuid4()}{suffix}"
+    with tmp.open("wb") as fh:
+        shutil.copyfileobj(upload.file, fh)
+    logger.info("Saved raw upload to %s (%d bytes)", tmp, tmp.stat().st_size)
+
+    # PDF path — convert first page to JPEG, delete the raw PDF
+    if suffix == ".pdf":
+        try:
+            img_path = _pdf_to_image(tmp)
+        finally:
+            tmp.unlink(missing_ok=True)
+        logger.info("PDF converted to image: %s", img_path)
+        return str(img_path)
+
+    # Image path — normalize to RGB and downscale for OCR speed
+    from PIL import Image
+    try:
+        img = Image.open(tmp)
+        if img.mode in ("RGBA", "P"):
+            img = img.convert("RGB")
+        max_dim = max(img.width, img.height)
+        if max_dim > 1600:
+            scale = 1600 / max_dim
+            new_size = (int(img.width * scale), int(img.height * scale))
+            img = img.resize(new_size, Image.Resampling.LANCZOS)
+        img.save(tmp, format="JPEG" if suffix in (".jpg", ".jpeg") else "PNG", quality=92)
+    except Exception as exc:
+        logger.warning("Image optimization failed (%s), keeping raw file", exc)
+
+    logger.info("Ready for OCR: %s (%d bytes)", tmp, tmp.stat().st_size)
+    return str(tmp)
+
+
+
+def _compute_risk_score(
+    doc_type: str,
+    checksum: dict,
+    tampering: dict,
+    metadata: dict,
+    tamper_weight: float = 1.0,
+) -> tuple[int, str]:
+    """Combine module outputs into a single 0-100 risk score.
+
+    tamper_weight (0.0–1.0) is supplied by the provenance module to
+    downgrade ELA/tamper contribution when the image source makes ELA
+    unreliable (e.g. heavily compressed WhatsApp forwards).
+    """
+    score = 0
+
+    # Checksum failure — only meaningful when the doc type was actually identified
+    if doc_type != "unknown" and not checksum.get("checksum_valid", True):
+        score += _WEIGHT_CHECKSUM_FAIL
+
+    # ELA tamper signal — weighted by provenance confidence
+    if tampering.get("suspicious_regions_detected"):
+        score += int(_WEIGHT_TAMPERING * tamper_weight)
+
+    # Metadata red flags — editing software OR timestamp anomaly
+    if metadata.get("editing_software_detected") or metadata.get("timestamp_anomaly"):
+        score += _WEIGHT_METADATA_FLAG
+
+    score = min(score, 100)  # cap at 100
+
+    if score > 60:
+        level = "HIGH"
+    elif score >= 30:
+        level = "MEDIUM"
+    else:
+        level = "LOW"
+
+    return score, level
+
+
+def _run_screening(image_path: str) -> dict:
+    """Execute the full forensic pipeline and return aggregated results."""
+
+    # Stage 0 — Provenance detection (runs before OCR so preprocessing is informed)
+    provenance = detect_provenance(image_path)
+    tw = tamper_weight_modifier(provenance)
+    ocr_cap = ocr_confidence_cap(provenance)
+
+    # Module 1 — OCR (provenance-aware preprocessing applied inside extract_document)
+    ocr = extract_document(image_path)
+    doc_type: str = ocr["detected_doc_type"]
+    fields: dict = ocr["extracted_fields"]
+
+    # Cap OCR confidence based on provenance degradation
+    raw_ocr_confidence: float = ocr.get("confidence", 0.0)
+    effective_confidence = round(min(raw_ocr_confidence, ocr_cap), 3)
+    ocr = {**ocr, "confidence": effective_confidence, "raw_confidence": raw_ocr_confidence}
+
+    # Module 2 — Checksum / format validation
+    checksum = validate_document_number(
+        doc_type,
+        fields.get("id_number"),
+        fields.get("mrz_lines"),
+    )
+
+    # Module 3 — ELA tamper detection
+    tampering = analyze_tampering(image_path)
+
+    # Module 4 — Metadata forensics
+    metadata = analyze_metadata(image_path)
+
+    # Module 5 — Document-specific verification
+    verification = verify_document(
+        doc_type=doc_type,
+        extracted_fields=fields,
+        ocr_text=ocr.get("raw_ocr_text", ""),
+        tampering=tampering,
+        metadata=metadata,
+    )
+
+    # Aggregate risk score (tamper contribution downweighted by provenance)
+    score, level = _compute_risk_score(doc_type, checksum, tampering, metadata, tamper_weight=tw)
+
+    return {
+        "overall_risk_score": score,
+        "risk_level": level,
+        "provenance": {
+            "source": provenance["provenance_source"],
+            "confidence": provenance["confidence"],
+            "multi_generation_compression": provenance["multi_generation_compression"],
+            "signals": provenance["signals"],
+            "tamper_weight_applied": round(tw, 2),
+            "ocr_confidence_cap_applied": round(ocr_cap, 2),
+            "note": provenance["note"],
+        },
+        "doc_type_classification": ocr.get("classification", {}),
+        "verification": verification,
+        "module_results": {
+            "ocr": ocr,
+            "checksum": checksum,
+            "tampering": tampering,
+            "metadata": metadata,
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
+# Routes
+# ---------------------------------------------------------------------------
+
+@app.get("/api/health", tags=["infrastructure"])
+def health() -> dict:
+    """Liveness check."""
+    return {"status": "ok", "service": "SIH26188 document screening", "version": "1.0.0"}
+
+
+@app.post("/api/extract", tags=["modules"])
+def extract(file: Annotated[UploadFile, File(description="JPEG or PNG document image")]):
+    """Module 1 — OCR field extraction."""
+    path = _save_upload(file)
+    try:
+        return extract_document(path)
+    finally:
+        Path(path).unlink(missing_ok=True)
+
+
+@app.post("/api/analyze-tampering", tags=["modules"])
+def tampering_endpoint(file: Annotated[UploadFile, File(description="JPEG or PNG document image")]):
+    """Module 3 — ELA tamper detection."""
+    path = _save_upload(file)
+    try:
+        return analyze_tampering(path)
+    finally:
+        Path(path).unlink(missing_ok=True)
+
+
+@app.post("/api/analyze-metadata", tags=["modules"])
+def metadata_endpoint(file: Annotated[UploadFile, File(description="JPEG or PNG document image")]):
+    """Module 4 — EXIF metadata forensics."""
+    path = _save_upload(file)
+    try:
+        return analyze_metadata(path)
+    finally:
+        Path(path).unlink(missing_ok=True)
+
+
+@app.post("/api/face-match", tags=["modules"])
+async def face_match_endpoint(
+    document: Annotated[UploadFile, File(description="Document image")],
+    selfie: Annotated[UploadFile, File(description="Live selfie image")],
+):
+    """Module 5 — Face match (stub; returns not-implemented response)."""
+    doc_path = _save_upload(document)
+    selfie_path = _save_upload(selfie)
+    try:
+        return match_faces(doc_path, selfie_path)
+    finally:
+        Path(doc_path).unlink(missing_ok=True)
+        Path(selfie_path).unlink(missing_ok=True)
+
+
+@app.post("/api/screen-document", tags=["screening"])
+def screen_document(file: Annotated[UploadFile, File(description="JPEG or PNG document image")]):
+    """Orchestrator — run all modules, score, persist, and return full result."""
+    path = _save_upload(file)
+    try:
+        result = _run_screening(path)
+    finally:
+        Path(path).unlink(missing_ok=True)
+
+    case_id = str(uuid.uuid4())
+    timestamp = datetime.now(timezone.utc).isoformat()
+    result.update({"case_id": case_id, "timestamp": timestamp})
+
+    with SessionLocal() as session:
+        session.add(
+            ScreeningCase(
+                case_id=case_id,
+                document_type=result["module_results"]["ocr"]["detected_doc_type"],
+                risk_score=result["overall_risk_score"],
+                risk_level=result["risk_level"],
+                module_results=json.dumps(result["module_results"]),
+            )
+        )
+        session.commit()
+
+    logger.info(
+        "Screening complete — case_id=%s doc_type=%s risk=%s/%s",
+        case_id,
+        result["module_results"]["ocr"]["detected_doc_type"],
+        result["overall_risk_score"],
+        result["risk_level"],
+    )
+    return result
+
+
+@app.get("/api/cases", tags=["history"])
+def list_cases() -> list[dict]:
+    """Return all past screenings in descending chronological order."""
+    with SessionLocal() as session:
+        rows = (
+            session.query(ScreeningCase)
+            .order_by(ScreeningCase.created_at.desc())
+            .all()
+        )
+        return [
+            {
+                "case_id": row.case_id,
+                "document_type": row.document_type,
+                "risk_score": row.risk_score,
+                "risk_level": row.risk_level,
+                "timestamp": row.created_at.isoformat(),
+            }
+            for row in rows
+        ]
+
+
+@app.get("/api/cases/{case_id}", tags=["history"])
+def get_case(case_id: str) -> dict:
+    """Return full detail for a single screening case."""
+    with SessionLocal() as session:
+        row = session.get(ScreeningCase, case_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail=f"Case {case_id!r} not found.")
+        return {
+            "case_id": row.case_id,
+            "document_type": row.document_type,
+            "overall_risk_score": row.risk_score,
+            "risk_level": row.risk_level,
+            "timestamp": row.created_at.isoformat(),
+            "module_results": json.loads(row.module_results),
+        }

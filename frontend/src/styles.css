@@ -1,0 +1,1505 @@
+/* ==========================================================================
+   STITCH NEOBRUTAL — VERIFY.IN
+   Vibrant Authority Design System
+   Source: stitch_neobrutal_govdoc_identifier/vibrant_authority/DESIGN.md
+   ========================================================================== */
+
+/* ─── Stitch Color Tokens (exact from DESIGN.md / tailwind config) ────────── */
+:root {
+  --surface:                   #fff8f8;
+  --surface-dim:               #f2d2d8;
+  --surface-bright:            #fff8f8;
+  --surface-container-lowest:  #ffffff;
+  --surface-container-low:     #fff0f2;
+  --surface-container:         #ffe8ec;
+  --surface-container-high:    #ffe1e6;
+  --surface-container-highest: #fbdae1;
+  --on-surface:                #28161b;
+  --on-surface-variant:        #5c3f46;
+  --inverse-surface:           #3f2b30;
+  --inverse-on-surface:        #ffecef;
+  --outline:                   #906e76;
+  --outline-variant:           #e5bcc5;
+  --surface-tint:              #ba005b;
+
+  /* Primary: Hot Pink */
+  --primary:                   #b60059;
+  --on-primary:                #ffffff;
+  --primary-container:         #e30071;
+  --on-primary-container:      #fffbff;
+  --inverse-primary:           #ffb1c4;
+  --primary-fixed:             #ffd9e1;
+  --primary-fixed-dim:         #ffb1c4;
+  --on-primary-fixed:          #3f001a;
+  --on-primary-fixed-variant:  #8f0044;
+
+  /* Secondary: Mustard Yellow */
+  --secondary:                 #715c00;
+  --on-secondary:              #ffffff;
+  --secondary-container:       #feda57;
+  --on-secondary-container:    #745f00;
+  --secondary-fixed:           #ffe179;
+  --secondary-fixed-dim:       #e6c443;
+  --on-secondary-fixed:        #231b00;
+  --on-secondary-fixed-variant:#554500;
+
+  /* Tertiary: Electric Purple */
+  --tertiary:                  #8030c3;
+  --on-tertiary:               #ffffff;
+  --tertiary-container:        #9b4dde;
+  --on-tertiary-container:     #fffbff;
+  --tertiary-fixed:            #f1daff;
+  --tertiary-fixed-dim:        #dfb7ff;
+  --on-tertiary-fixed:         #2d004f;
+  --on-tertiary-fixed-variant: #690bac;
+
+  /* Acid Green (scan lines, valid badges) */
+  --acid-green:                #4ade80;
+  --acid-green-dark:           #064e3b;
+  --scan-green:                #84cc16;
+
+  /* Error */
+  --error:                     #ba1a1a;
+  --on-error:                  #ffffff;
+  --error-container:           #ffdad6;
+  --on-error-container:        #93000a;
+
+  /* Background */
+  --background:                #fff8f8;
+  --on-background:             #28161b;
+  --surface-variant:           #fbdae1;
+
+  /* Stroke & Shadow — pure black, 100% opacity — core brutalist rule */
+  --stroke:                    #000000;
+  --shadow-hard:               6px 6px 0px 0px rgba(0,0,0,1);
+  --shadow-hard-sm:            4px 4px 0px 0px rgba(0,0,0,1);
+  --shadow-side:               6px 0px 0px 0px rgba(0,0,0,1);
+
+  /* Spacing (4px grid) */
+  --space-unit:                4px;
+  --space-gutter:              16px;
+  --space-mobile:              20px;
+  --space-desktop:             40px;
+  --container-max:             1200px;
+
+  /* Typography */
+  --font-display:              'Anybody', sans-serif;
+  --font-body:                 'JetBrains Mono', monospace;
+}
+
+/* ─── Material Symbols ────────────────────────────────────────────────────── */
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  vertical-align: middle;
+}
+
+/* ─── Global Reset ────────────────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  color-scheme: light;
+  background-color: var(--background);
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+  color: var(--on-background);
+  background-color: var(--background);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  /* Dot pattern background (from screening_workshop code) */
+  background-image: radial-gradient(rgba(0,0,0,0.06) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Selection color */
+::selection {
+  background: var(--secondary-container);
+  color: var(--on-background);
+}
+
+/* High-contrast scrollbar */
+::-webkit-scrollbar {
+  width: 12px;
+  background: var(--surface-variant);
+  border-left: 4px solid #000;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--primary);
+  border: 4px solid #000;
+}
+
+button {
+  font-family: var(--font-body);
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* ─── Brutalist Utility Classes (from all 4 screen code files) ──────────────── */
+
+/* Level 2 card: 4px border + 6px hard black offset shadow */
+.brutal-border {
+  border: 4px solid #000000;
+}
+
+.brutal-border-2 {
+  border: 2px solid #000000;
+}
+
+.brutal-shadow {
+  box-shadow: var(--shadow-hard);
+}
+
+.brutal-shadow-sm {
+  box-shadow: var(--shadow-hard-sm);
+}
+
+/* Level 3 press: translates 4px into page, hides shadow */
+.brutal-active:active,
+.brutal-button-active:active {
+  transform: translate(4px, 4px);
+  box-shadow: 2px 2px 0px 0px #000000;
+}
+
+/* Sticker-style rotate (-3 to +3 deg) */
+.rotate-neg2 { transform: rotate(-2deg); }
+.rotate-neg1 { transform: rotate(-1deg); }
+.rotate-pos1 { transform: rotate(1deg); }
+.rotate-pos2 { transform: rotate(2deg); }
+.rotate-pos3 { transform: rotate(3deg); }
+
+/* Sticker badge — rotated, hard border */
+.sticker-badge {
+  display: inline-block;
+  border: 4px solid #000;
+  padding: 4px 12px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Scan line animation (acid green line across document preview) */
+.scan-line {
+  position: absolute;
+  width: 100%;
+  height: 4px;
+  background-color: var(--scan-green);
+  animation: scan 3s linear infinite;
+  z-index: 10;
+  pointer-events: none;
+}
+
+@keyframes scan {
+  0%   { top: 0;    opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { top: 100%; opacity: 0; }
+}
+
+/* Rotating sticker animation */
+.sticker-rotate {
+  animation: spin-slow 10s linear infinite;
+}
+
+@keyframes spin-slow {
+  100% { transform: rotate(360deg); }
+}
+
+/* Marquee animation (footer) */
+@keyframes marquee {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.animate-marquee {
+  display: inline-block;
+  white-space: nowrap;
+  animation: marquee 20s linear infinite;
+}
+
+/* Loading spinner (for busy button state) */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ─── Typography Scale (exact from DESIGN.md) ───────────────────────────── */
+
+.text-display {
+  font-family: var(--font-display);
+  font-size: clamp(48px, 6vw, 72px);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.text-headline {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 36px;
+  text-transform: uppercase;
+}
+
+.text-headline-mobile {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 28px;
+  text-transform: uppercase;
+}
+
+.text-body-lg {
+  font-family: var(--font-body);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.text-body-md {
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.text-label {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* ─── Layout Shell ────────────────────────────────────────────────────────── */
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* ─── Top Nav Bar ─────────────────────────────────────────────────────────── */
+
+.vera-nav {
+  background-color: var(--background);
+  border-bottom: 4px solid #000;
+  height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-desktop);
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  /* Level 1: no shadow (static element) */
+}
+
+.vera-nav-brand {
+  font-family: var(--font-display), 'Righteous', 'Archivo Black', sans-serif;
+  font-size: 42px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #ff007f;
+  -webkit-text-stroke: 2.5px #000000;
+  text-shadow: 4px 4px 0px #000000;
+  font-style: normal;
+  cursor: pointer;
+  text-transform: uppercase;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  user-select: none;
+  animation: stutter-rot-text 0.8s infinite step-end, color-clash 1.2s infinite step-end;
+  transform-origin: center;
+}
+
+.vera-side-brand {
+  font-family: var(--font-display), 'Righteous', 'Archivo Black', sans-serif;
+  font-size: 26px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  color: #ff007f;
+  background: var(--secondary-container);
+  border: 4px solid #000;
+  padding: 6px 14px;
+  box-shadow: 4px 4px 0 #000;
+  display: inline-block;
+  margin-bottom: 16px;
+  text-shadow: 2px 2px 0px #000;
+  -webkit-text-stroke: 1.2px #000;
+  animation: stutter-rot-text 0.8s infinite step-end, color-clash 1.2s infinite step-end;
+  transform-origin: center;
+}
+
+.vera-anim-word {
+  font-family: var(--font-display), 'Righteous', 'Archivo Black', sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #ff007f;
+  -webkit-text-stroke: 1.5px #000000;
+  text-shadow: 2px 2px 0px #000000;
+  animation: stutter-rot-text 0.8s infinite step-end, color-clash 1.2s infinite step-end;
+  display: inline-block;
+  transform-origin: center;
+  vertical-align: middle;
+}
+
+.vera-nav-tabs {
+  display: flex;
+  gap: 0;
+  align-items: stretch;
+  height: 100%;
+}
+
+.vera-nav-tab {
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--on-background);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  border-bottom: 4px solid transparent;
+  transition: background-color 0.1s, border-color 0.1s;
+  text-transform: none;
+}
+
+.vera-nav-tab:hover {
+  background-color: var(--secondary-container);
+  border-bottom-color: #000;
+}
+
+@media (hover: none) {
+  .vera-nav-tab:hover {
+    background-color: transparent;
+    border-bottom-color: transparent;
+  }
+}
+
+.vera-nav-tab.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+  font-weight: 700;
+}
+
+.vera-nav-auth {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 4px solid #000;
+  padding: 8px 16px;
+  background: var(--surface-container-lowest);
+  box-shadow: var(--shadow-hard-sm);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* ─── Side Nav (desktop) ─────────────────────────────────────────────────── */
+
+.vera-sidenav {
+  width: 256px;
+  flex-shrink: 0;
+  background-color: var(--surface-container-low);
+  border-right: 4px solid #000;
+  box-shadow: var(--shadow-side);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  position: fixed;
+  top: 96px;
+  left: 0;
+  height: calc(100vh - 96px);
+  z-index: 40;
+  overflow-y: auto;
+  /* Slide closed by default */
+  transform: translateX(-100%);
+  transition: transform 0.12s steps(4, end), box-shadow 0.12s steps(4, end);
+}
+
+.vera-sidenav.open {
+  transform: translateX(0);
+  box-shadow: 6px 0 0 #000, 10px 0 0 var(--primary);
+}
+
+/* ─── Sidenav backdrop ───────────────────────────────────────────────────── */
+
+.vera-sidenav-backdrop {
+  position: fixed;
+  inset: 96px 0 0 0;
+  z-index: 39;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(0,0,0,0.08) 0px,
+    rgba(0,0,0,0.08) 2px,
+    transparent 2px,
+    transparent 8px
+  );
+  cursor: pointer;
+  animation: backdrop-in 0.1s steps(3, end) both;
+}
+
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ─── Hamburger button ───────────────────────────────────────────────────── */
+
+.vera-hamburger {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 48px;
+  height: 48px;
+  padding: 10px;
+  background: var(--surface-container-lowest);
+  border: 4px solid #000;
+  box-shadow: 4px 4px 0 #000;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.08s steps(2, end), box-shadow 0.08s steps(2, end);
+}
+
+.vera-hamburger:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 #000;
+}
+
+.vera-hamburger:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 #000;
+}
+
+.vera-hamburger span {
+  display: block;
+  height: 3px;
+  background: var(--on-surface);
+  border-radius: 0;
+  transform-origin: center;
+  transition: transform 0.1s steps(3, end), opacity 0.1s steps(2, end), width 0.1s steps(3, end);
+  width: 100%;
+}
+
+/* Animated X state */
+.vera-hamburger.open span:nth-child(1) {
+  transform: translateY(8px) rotate(45deg);
+}
+.vera-hamburger.open span:nth-child(2) {
+  opacity: 0;
+  width: 0;
+}
+.vera-hamburger.open span:nth-child(3) {
+  transform: translateY(-8px) rotate(-45deg);
+}
+
+.vera-sidenav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--on-surface-variant);
+  border: 4px solid transparent;
+  transition: transform 0.1s, background-color 0.1s;
+  cursor: pointer;
+}
+
+.vera-sidenav-link:hover {
+  background-color: var(--surface-variant);
+  transform: translateX(4px);
+  border-color: #000;
+}
+
+.vera-sidenav-link.active {
+  background-color: var(--primary);
+  color: var(--on-primary);
+  border: 2px solid #000;
+  box-shadow: var(--shadow-hard-sm);
+  transform: rotate(-1deg);
+}
+
+/* ─── Main Content Area ──────────────────────────────────────────────────── */
+
+.vera-main {
+  flex: 1;
+  margin-left: 0;
+  padding: var(--space-desktop);
+  padding-bottom: var(--space-desktop);
+  max-width: 100%;
+  transition: margin-left 0.12s steps(4, end);
+}
+
+.vera-main.sidenav-open {
+  margin-left: 256px;
+}
+
+/* ─── Buttons (Chunky Brutalist Blocks) ──────────────────────────────────── */
+
+/* Primary button: Hot Pink + 4px black border + 6px hard shadow */
+.btn-primary {
+  background-color: var(--primary);
+  color: var(--on-primary);
+  border: 4px solid #000;
+  box-shadow: var(--shadow-hard);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 16px 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  width: 100%;
+}
+
+/* State: Hover — shadow shifts to Acid Green */
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 6px 6px 0px 0px var(--scan-green);
+}
+
+/* State: Active/Press — translate 4px into page */
+.btn-primary:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 2px 2px 0px 0px #000;
+}
+
+/* State: Disabled */
+.btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: var(--shadow-hard);
+}
+
+/* State: Loading */
+.btn-primary[data-state="loading"] {
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+/* Secondary button: White + black border + hard shadow */
+.btn-secondary {
+  background-color: var(--surface-container-lowest);
+  color: var(--on-background);
+  border: 4px solid #000;
+  box-shadow: var(--shadow-hard);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 12px 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.1s;
+  white-space: nowrap;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--secondary-container);
+}
+
+.btn-secondary:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 2px 2px 0px 0px #000;
+}
+
+/* Tertiary: Electric Purple */
+.btn-tertiary {
+  background-color: var(--tertiary);
+  color: var(--on-tertiary);
+  border: 4px solid #000;
+  box-shadow: var(--shadow-hard);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 12px 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.btn-tertiary:active {
+  transform: translate(4px, 4px);
+  box-shadow: 2px 2px 0px 0px #000;
+}
+
+/* ─── Cards (Level 2: 4px border + 6px shadow) ───────────────────────────── */
+
+.vera-card {
+  border: 4px solid #000;
+  box-shadow: var(--shadow-hard);
+  background-color: var(--surface-container-lowest);
+}
+
+.vera-card-yellow {
+  border: 4px solid #000;
+  box-shadow: var(--shadow-hard);
+  background-color: var(--secondary-container);
+}
+
+.vera-card-purple {
+  border: 4px solid #000;
+  box-shadow: var(--shadow-hard);
+  background-color: var(--tertiary);
+  color: var(--on-tertiary);
+}
+
+/* ─── Input Fields ────────────────────────────────────────────────────────── */
+
+.vera-input {
+  border: 4px solid #000;
+  background: var(--surface-container-lowest);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--on-background);
+  padding: 12px 16px;
+  width: 100%;
+  outline: none;
+  transition: background-color 0.1s;
+  box-shadow: var(--shadow-hard);
+  caret-color: #000;
+}
+
+.vera-input:focus {
+  background-color: var(--surface-variant);
+  box-shadow: var(--shadow-hard);
+}
+
+.vera-input::placeholder {
+  color: var(--outline);
+}
+
+/* Input label "sticker" above the border (from audit_log filter style) */
+.vera-input-wrap {
+  position: relative;
+  margin-top: 14px;
+}
+
+.vera-input-label {
+  position: absolute;
+  top: -10px;
+  left: 12px;
+  background-color: var(--secondary-container);
+  border: 4px solid #000;
+  padding: 2px 8px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  z-index: 1;
+}
+
+/* ─── Risk Score Cards ────────────────────────────────────────────────────── */
+
+.risk-badge {
+  display: inline-block;
+  border: 4px solid #000;
+  padding: 4px 12px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.risk-low  { background-color: var(--acid-green); color: var(--acid-green-dark); box-shadow: 2px 2px 0px 0px #000; transform: rotate(2deg); }
+.risk-medium { background-color: var(--secondary-container); color: var(--on-secondary-container); box-shadow: 2px 2px 0px 0px #000; transform: rotate(-1deg); }
+.risk-high { background-color: var(--error); color: var(--on-error); box-shadow: 4px 4px 0px 0px #000; transform: rotate(3deg); animation: pulse 1.5s infinite; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.7; }
+}
+
+/* ─── Upload Drop Zone ────────────────────────────────────────────────────── */
+
+.vera-dropzone {
+  border: 4px solid #000;
+  box-shadow: var(--shadow-hard);
+  background-color: var(--secondary-container);
+  min-height: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.15s;
+  position: relative;
+  overflow: hidden;
+  padding: 32px;
+}
+
+/* Dot pattern overlay */
+.vera-dropzone::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.1;
+  pointer-events: none;
+  background-image: radial-gradient(#000 2px, transparent 2px);
+  background-size: 20px 20px;
+}
+
+.vera-dropzone:hover {
+  background-color: var(--secondary-fixed);
+}
+
+.vera-dropzone.drag-active {
+  background-color: var(--secondary-fixed);
+  box-shadow: 6px 6px 0px 0px var(--scan-green);
+}
+
+.vera-dropzone-icon {
+  width: 96px;
+  height: 96px;
+  border: 4px solid #000;
+  border-radius: 50%;
+  background: var(--surface-container-lowest);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-hard-sm);
+  margin-bottom: 24px;
+  transition: transform 0.3s;
+  position: relative;
+  z-index: 1;
+}
+
+.vera-dropzone:hover .vera-dropzone-icon {
+  transform: translateY(-8px) rotate(12deg);
+}
+
+.vera-dropzone-icon .material-symbols-outlined {
+  font-size: 48px;
+}
+
+/* ─── Tables (High-density terminal manifest) ─────────────────────────────── */
+
+.vera-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 700;
+  border: 4px solid #000;
+  box-shadow: var(--shadow-hard);
+  background-color: var(--surface-container-lowest);
+}
+
+.vera-table thead {
+  background-color: var(--on-surface);
+  color: var(--surface-container-lowest);
+}
+
+.vera-table th {
+  padding: 16px;
+  text-align: left;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-right: 4px solid #000;
+}
+
+.vera-table th:last-child {
+  border-right: none;
+}
+
+.vera-table td {
+  padding: 16px;
+  border-bottom: 4px solid #000;
+  border-right: 2px solid #000;
+}
+
+.vera-table td:last-child {
+  border-right: none;
+}
+
+.vera-table tr:last-child td {
+  border-bottom: none;
+}
+
+.vera-table tbody tr:hover {
+  background-color: var(--surface-variant);
+}
+
+/* Error / flagged row */
+.vera-table tr.row-error {
+  background-color: var(--error-container);
+  color: var(--on-error-container);
+}
+
+/* ─── Module Accordion Cards ──────────────────────────────────────────────── */
+
+.module-card {
+  border: 4px solid #000;
+  box-shadow: var(--shadow-hard);
+  background-color: var(--surface-container-lowest);
+  margin-bottom: 8px;
+}
+
+.module-card-head {
+  width: 100%;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  cursor: pointer;
+  transition: background-color 0.1s;
+  border-bottom: 4px solid transparent;
+  font-family: var(--font-body);
+}
+
+.module-card-head:hover {
+  background-color: var(--surface-container-low);
+}
+
+.module-card-head[aria-expanded="true"] {
+  border-bottom-color: #000;
+}
+
+.module-card-body {
+  padding: 20px;
+  border-top: 4px solid #000;
+}
+
+.module-card-num {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  background-color: var(--secondary-container);
+  border: 2px solid #000;
+  padding: 4px 8px;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+/* Verdict banners */
+.verdict-pass {
+  background-color: var(--acid-green);
+  color: var(--acid-green-dark);
+  border: 4px solid #000;
+  padding: 8px 16px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  transform: rotate(-1deg);
+  display: inline-block;
+  box-shadow: var(--shadow-hard-sm);
+}
+
+.verdict-flag {
+  background-color: var(--primary);
+  color: var(--on-primary);
+  border: 4px solid #000;
+  padding: 8px 16px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  transform: rotate(1deg);
+  display: inline-block;
+  box-shadow: var(--shadow-hard-sm);
+}
+
+.verdict-neutral {
+  background-color: var(--secondary-container);
+  color: var(--on-secondary-container);
+  border: 4px solid #000;
+  padding: 8px 16px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  transform: rotate(-2deg);
+  display: inline-block;
+  box-shadow: var(--shadow-hard-sm);
+}
+
+/* ─── KV Data rows (dashed black horizontal rules, terminal manifest) ─────── */
+
+.kv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-body);
+}
+
+.kv-table tr {
+  border-bottom: 2px dashed #000;
+}
+
+.kv-table tr:last-child {
+  border-bottom: none;
+}
+
+.kv-table td {
+  padding: 12px 4px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.kv-table td:first-child {
+  color: var(--on-surface-variant);
+  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 800;
+  width: 40%;
+}
+
+/* ─── Score/Risk block ────────────────────────────────────────────────────── */
+
+.score-block {
+  background-color: var(--tertiary);
+  color: var(--on-tertiary);
+  border: 4px solid #000;
+  box-shadow: var(--shadow-hard);
+  padding: 32px;
+  position: relative;
+  overflow: hidden;
+}
+
+.score-number {
+  font-family: var(--font-display);
+  font-size: 80px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+/* Slanted diagonal ribbon badge (from forensic_analysis — FLAGGED ribbon) */
+.ribbon {
+  position: absolute;
+  top: 24px;
+  right: -48px;
+  background-color: var(--primary);
+  color: var(--on-primary);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 4px;
+  padding: 8px 64px;
+  border-top: 4px solid #000;
+  border-bottom: 4px solid #000;
+  transform: rotate(45deg);
+  z-index: 10;
+  text-align: center;
+  box-shadow: 0 4px 0 #000;
+}
+
+/* ─── Dashboard Metric Cards ─────────────────────────────────────────────── */
+
+.metric-card {
+  border: 4px solid #000;
+  box-shadow: var(--shadow-hard);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background-color: var(--secondary-container);
+}
+
+.metric-label {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--on-surface-variant);
+}
+
+.metric-val {
+  font-family: var(--font-display);
+  font-size: 48px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--on-surface);
+}
+
+.metric-sub {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--on-surface-variant);
+}
+
+/* ─── Page Section Headers (from all screens) ─────────────────────────────── */
+
+.section-step-badge {
+  display: inline-block;
+  border: 4px solid #000;
+  background-color: var(--tertiary);
+  color: var(--on-tertiary);
+  padding: 4px 12px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-hard-sm);
+  transform: rotate(1deg);
+}
+
+/* Yellow text-shadow on display headline (from screening_workshop) */
+.headline-yellow-shadow {
+  text-shadow: 4px 4px 0px #feda57;
+}
+
+/* ─── Rotating Sticker Disk (from screening_workshop header) ─────────────── */
+
+.sticker-disk {
+  position: relative;
+  width: 128px;
+  height: 128px;
+  flex-shrink: 0;
+}
+
+.sticker-disk-ring {
+  position: absolute;
+  inset: 0;
+  background-color: var(--primary-container);
+  border-radius: 50%;
+  border: 4px solid #000;
+  box-shadow: var(--shadow-hard);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: spin-slow 10s linear infinite;
+}
+
+.sticker-disk-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ─── Tech Note Expander ──────────────────────────────────────────────────── */
+
+.tech-note-btn {
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  background-color: var(--tertiary-fixed);
+  border: 2px solid #000;
+  color: var(--on-tertiary-fixed);
+  padding: 2px 6px;
+  cursor: pointer;
+  display: inline-block;
+  margin-left: 8px;
+  transition: transform 0.1s, box-shadow 0.1s;
+  box-shadow: 2px 2px 0px 0px #000;
+  vertical-align: middle;
+}
+
+.tech-note-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.tech-note-text {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--on-surface-variant);
+  margin-top: 4px;
+  padding: 6px 10px;
+  border: 2px dashed var(--outline-variant);
+  background-color: var(--surface-container-low);
+  display: inline-block;
+  max-width: 100%;
+  line-height: 1.4;
+}
+
+/* ─── ELA/Tamper Viewer ───────────────────────────────────────────────────── */
+
+.ela-viewer-wrap {
+  border: 4px solid #000;
+  background-color: #000;
+  position: relative;
+  overflow: hidden;
+}
+
+.ela-tabs {
+  display: flex;
+  border-bottom: 4px solid #000;
+}
+
+.ela-tab {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 8px 16px;
+  border-right: 4px solid #000;
+  background-color: var(--surface-container-low);
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  transition: background-color 0.1s;
+}
+
+.ela-tab.active {
+  background-color: var(--secondary-container);
+  color: var(--on-background);
+}
+
+.ela-tab:hover:not(.active) {
+  background-color: var(--surface-variant);
+}
+
+/* ─── Highlight zone on document preview (forensic_analysis style) ─────── */
+
+.zone-green {
+  border: 4px solid var(--scan-green);
+  background-color: rgba(132, 204, 22, 0.20);
+}
+
+.zone-primary {
+  border: 4px solid var(--primary);
+  background-color: rgba(182, 0, 89, 0.20);
+}
+
+.zone-label-green {
+  background-color: var(--scan-green);
+  color: #000;
+  border: 2px solid #000;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 6px;
+}
+
+.zone-label-primary {
+  background-color: var(--primary);
+  color: var(--on-primary);
+  border: 2px solid #000;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 6px;
+}
+
+/* ─── Warning / Notice Banner ─────────────────────────────────────────────── */
+
+.vera-notice {
+  border: 4px solid #000;
+  background-color: var(--surface-container-lowest);
+  box-shadow: var(--shadow-hard-sm);
+  padding: 16px;
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.vera-notice-warn {
+  border: 4px solid #000;
+  background-color: var(--error-container);
+  padding: 12px 16px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  border-left: 8px solid var(--error);
+}
+
+/* ─── Screen Grid Layouts ─────────────────────────────────────────────────── */
+
+.upload-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  align-items: start;
+}
+
+.results-grid {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 32px;
+  align-items: start;
+}
+
+.results-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Dashboard deck (history screen) */
+.dashboard-deck {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 32px;
+}
+
+/* ─── Responsive ─────────────────────────────────────────────────────────── */
+
+@media (max-width: 1024px) {
+  .vera-main {
+    margin-left: 0 !important;  /* sidenav overlays on mobile — never push content */
+    padding: var(--space-mobile);
+    padding-bottom: 80px;
+  }
+  .vera-main.sidenav-open {
+    margin-left: 0 !important;  /* override the desktop push behaviour */
+  }
+  /* Keep sidenav in DOM — translateX handles show/hide — remove display:none */
+  .vera-sidenav {
+    display: flex;
+  }
+  .results-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .vera-nav {
+    padding: 0 var(--space-mobile);
+  }
+  .vera-nav-brand {
+    font-size: 32px;
+  }
+  .vera-nav-tabs {
+    display: none;
+  }
+  /* Sidenav takes 80% width on phone, still slides in from left */
+  .vera-sidenav {
+    width: min(256px, 80vw);
+  }
+  /* Backdrop covers full viewport below the header */
+  .vera-sidenav-backdrop {
+    inset: 0 0 0 0;
+    top: 0;
+    z-index: 50;
+  }
+  .upload-grid {
+    grid-template-columns: 1fr;
+  }
+  .dashboard-deck {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .metric-val {
+    font-size: 32px;
+  }
+  .text-display {
+    font-size: 36px;
+  }
+  .score-number {
+    font-size: 56px;
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard-deck {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   VERA OS — BOOT SEQUENCE OPENING ANIMATION STYLES
+   ========================================================================== */
+
+.boot-screen {
+  background-color: #F5F0E6;
+  color: var(--on-surface);
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  font-family: var(--font-body);
+}
+
+.scanline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background-color: #00FF00;
+  opacity: 0.5;
+  animation: scanlineAnim 3s linear infinite;
+  z-index: 50;
+  pointer-events: none;
+}
+
+@keyframes scanlineAnim {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(100vh); }
+}
+
+.crt-flicker {
+  animation: crtFlicker 0.15s infinite;
+}
+
+@keyframes crtFlicker {
+  0% { opacity: 0.95; }
+  50% { opacity: 1; }
+  100% { opacity: 0.98; }
+}
+
+@keyframes stutter-rot {
+  0%, 100% { transform: rotate(-2deg) scale(1); }
+  10% { transform: rotate(3deg) scale(1.05); }
+  20% { transform: rotate(-1deg) scale(0.98); }
+  30% { transform: rotate(4deg) scale(1.08); }
+  40% { transform: rotate(-3deg) scale(1); }
+}
+
+@keyframes stutter-rot-text {
+  0%, 100% { transform: rotate(-2deg) scale(1); }
+  10% { transform: rotate(3deg) scale(1.05); }
+  20% { transform: rotate(-1deg) scale(0.98); }
+  30% { transform: rotate(4deg) scale(1.08); }
+  40% { transform: rotate(-3deg) scale(1); }
+}
+
+@keyframes color-clash {
+  0%, 100% { fill: #ff007f; color: #ff007f; } /* Hot Pink */
+  25% { fill: #ffc107; color: #ffc107; }      /* Mustard Yellow */
+  50% { fill: #7b1fa2; color: #7b1fa2; }      /* Electric Purple */
+  75% { fill: #00e676; color: #00e676; }      /* Acid Green */
+}
+
+@keyframes glitch-rect {
+  0%, 100% { opacity: 0; transform: scaleX(0); }
+  5%, 15% { opacity: 1; transform: scaleX(1.15); }
+  20% { opacity: 0; transform: scaleX(0); }
+}
+
+.vera-text-boot {
+  font-family: var(--font-display), 'Righteous', 'Archivo Black', sans-serif;
+  font-weight: 900;
+  font-size: 130px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  stroke: black;
+  stroke-width: 4px;
+  filter: url(#hard-shadow-boot);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: stutter-rot 0.8s infinite step-end, color-clash 1.2s infinite step-end;
+}
+
+.glitch-bar {
+  fill: black;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: glitch-rect 2s infinite;
+}
+
+.boot-progress-outer {
+  width: 100%;
+  height: 32px;
+  border: 4px solid var(--on-surface);
+  background-color: var(--surface-container-lowest);
+  padding: 4px;
+  box-shadow: 6px 6px 0px 0px rgba(40,22,27,1);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.boot-progress-fill {
+  height: 100%;
+  background-color: var(--primary-container);
+  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.boot-skip-btn {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  z-index: 60;
+  background-color: var(--secondary-container);
+  color: var(--on-surface);
+  border: 3px solid #000;
+  padding: 6px 14px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  box-shadow: 3px 3px 0px #000;
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+
+.boot-skip-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #000;
+}
+
