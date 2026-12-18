@@ -4,8 +4,6 @@
 
 # VERA
 
-**Live app:** https://vera-sigma-seven.vercel.app/
-
 VERA is a web based identity document screening prototype. It helps a reviewer decide whether an Indian identity document looks consistent enough to pass a first check, or whether it should be flagged for a closer look.
 
 You upload one document, run the screening, and get a case summary with the extracted details, a risk category, and a score. Past screenings from the same browser tab stay available in the History view, so a reviewer can search and revisit earlier cases.
