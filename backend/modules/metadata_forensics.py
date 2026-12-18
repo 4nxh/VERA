@@ -2,10 +2,9 @@
 
 Checks performed
 ----------------
-1. Editing-software detection — scans Software, ProcessingSoftware,
-   HostComputer, and Artist EXIF tags for signatures of tools like
+1. Editing-software detection — scans Software and ProcessingSoftware EXIF tags for signatures of tools like
    Photoshop, GIMP, Canva, etc.
-2. Timestamp anomaly — flags when DateTime (modify) is later than
+2. Timestamp anomaly — flags when DateTime (modify) precedes
    DateTimeOriginal (capture).
 3. Missing camera metadata — genuine phone/camera photos carry Make and
    Model; screenshots and digital document files typically do not.
@@ -33,7 +32,6 @@ logger = logging.getLogger(__name__)
 _EDITING_SIGNATURES: tuple[str, ...] = (
     "photoshop",
     "gimp",
-    "adobe",
     "canva",
     "paint.net",
     "lightroom",
@@ -51,15 +49,7 @@ _EDITING_SIGNATURES: tuple[str, ...] = (
 )
 
 # Tag names in which we look for editing software signatures
-_SOFTWARE_TAGS: frozenset[str] = frozenset(
-    {"Software", "ProcessingSoftware", "HostComputer", "Artist"}
-)
-
-# Tag names for creation/capture timestamps
-_CREATION_TAGS: frozenset[str] = frozenset({"DateTimeOriginal", "DateTimeDigitized"})
-
-# Tag name for last-modification timestamp
-_MODIFY_TAGS: frozenset[str] = frozenset({"DateTime"})
+_SOFTWARE_TAGS = ("Software", "ProcessingSoftware")
 
 # Tag names that indicate a real camera took the photo
 _CAMERA_TAGS: frozenset[str] = frozenset({"Make", "Model", "LensMake", "LensModel"})
@@ -75,7 +65,10 @@ def _resolve_exif(image: Image.Image) -> dict[str, str]:
     """Return {tag_name: str_value} for all EXIF entries in *image*."""
     raw = image.getexif()
     resolved: dict[str, str] = {}
-    for tag_id, value in raw.items():
+    entries = dict(raw)
+    if 34665 in raw:  # Exif IFD (contains DateTimeOriginal and offset tags)
+        entries.update(raw.get_ifd(34665))
+    for tag_id, value in entries.items():
         name = TAGS.get(tag_id, f"Tag_{tag_id:#06x}")
         resolved[name] = str(value)
     return resolved
@@ -91,42 +84,33 @@ def _detect_software(exif: dict[str, str]) -> tuple[str | None, bool]:
     *software_tag_value* is whatever string is in the Software/similar tag.
     *is_editing_tool* is True when the value matches a known editor signature.
     """
-    for tag in _SOFTWARE_TAGS:
-        value = exif.get(tag)
-        if not value:
-            continue
-        lower = value.lower()
-        is_editor = any(sig in lower for sig in _EDITING_SIGNATURES)
-        return value, is_editor
-    return None, False
+    values = [exif[tag] for tag in _SOFTWARE_TAGS if exif.get(tag)]
+    for value in values:
+        if any(signature in value.casefold() for signature in _EDITING_SIGNATURES):
+            return value, True
+    return (values[0] if values else None), False
 
 
 def _check_timestamp_anomaly(
     exif: dict[str, str],
 ) -> tuple[bool, str | None]:
     """Return (anomaly_detected, human_readable_explanation_or_None)."""
-    original_str = next(
-        (exif[t] for t in _CREATION_TAGS if t in exif), None
-    )
-    modify_str = next(
-        (exif[t] for t in _MODIFY_TAGS if t in exif), None
-    )
+    original_str = exif.get("DateTimeOriginal")
+    modify_str = exif.get("DateTime")
     if not original_str or not modify_str:
         return False, None
+    capture_offset = exif.get("OffsetTimeOriginal", "")
+    save_offset = exif.get("OffsetTime", "")
+    if bool(capture_offset) != bool(save_offset):
+        return False, None
+    fmt = _EXIF_DT_FMT + ("%z" if capture_offset else "")
     try:
-        original_dt = datetime.strptime(original_str, _EXIF_DT_FMT)
-        modify_dt = datetime.strptime(modify_str, _EXIF_DT_FMT)
+        original_dt = datetime.strptime(original_str + capture_offset, fmt)
+        modify_dt = datetime.strptime(modify_str + save_offset, fmt)
     except ValueError:
         return False, None
-    if modify_dt > original_dt:
-        delta = modify_dt - original_dt
-        total_hours = delta.days * 24 + delta.seconds // 3600
-        minutes = (delta.seconds % 3600) // 60
-        detail = (
-            f"Modified {delta.days}d {total_hours % 24}h {minutes}m after capture "
-            f"(captured: {original_str}, last modified: {modify_str})"
-        )
-        return True, detail
+    if modify_dt < original_dt:
+        return True, "Recorded modification precedes capture. Check the camera clock and time zone."
     return False, None
 
 
@@ -149,11 +133,11 @@ def analyze_metadata(image_path: str) -> dict[str, Any]:
       exif_fields               – dict[str, str]  (all resolved EXIF tags)
     """
     try:
-        image = Image.open(image_path)
+        with Image.open(image_path) as image:
+            exif = _resolve_exif(image)
     except Exception as exc:
         raise ValueError(f"Cannot open image at {image_path!r}: {exc}") from exc
 
-    exif = _resolve_exif(image)
     exif_present = bool(exif)
 
     software_tag, is_editing_tool = _detect_software(exif)
@@ -166,19 +150,8 @@ def analyze_metadata(image_path: str) -> dict[str, Any]:
     flags: list[str] = []
     if editing_software_detected:
         flags.append(f"Editing software in metadata: {editing_software_detected}")
-    elif software_tag:
-        flags.append(f"Software tag present: {software_tag}")
     if timestamp_anomaly and timestamp_detail:
         flags.append(f"Timestamp anomaly: {timestamp_detail}")
-    if not exif_present:
-        flags.append(
-            "EXIF metadata is completely absent "
-            "(screenshot, digital composite, or heavily stripped file)"
-        )
-    elif not has_camera_metadata:
-        flags.append(
-            "No camera Make/Model — likely a screenshot, digital document, or scan"
-        )
 
     # Build verdict
     if editing_software_detected:
@@ -186,9 +159,7 @@ def analyze_metadata(image_path: str) -> dict[str, Any]:
     elif timestamp_anomaly and timestamp_detail:
         verdict = f"FLAG — timestamp anomaly: {timestamp_detail}"
     elif not exif_present:
-        verdict = "FLAG — EXIF metadata completely absent (screenshot or stripped file)"
-    elif flags:
-        verdict = "WARN — metadata present but incomplete; " + "; ".join(flags)
+        verdict = "UNAVAILABLE — no EXIF metadata to assess"
     else:
         verdict = "PASS — no metadata red flags detected"
 

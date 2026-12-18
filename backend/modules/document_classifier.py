@@ -33,6 +33,8 @@ from __future__ import annotations
 import re
 from typing import TypedDict
 
+from .checksum_validator import validate_passport_mrz
+
 # ---------------------------------------------------------------------------
 # Result type
 # ---------------------------------------------------------------------------
@@ -161,39 +163,9 @@ _AMBIGUITY_DELTA = 0.10   # if top-2 within this delta and both >= MEDIUM → am
 # MRZ checksum validation (ICAO 9303 composite)
 # ---------------------------------------------------------------------------
 
-_MRZ_CHAR_VALUES = {c: i for i, c in enumerate(
-    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-)}
-
-def _mrz_check_digit(field: str) -> int:
-    weights = [7, 3, 1]
-    total = 0
-    for i, ch in enumerate(field):
-        total += _MRZ_CHAR_VALUES.get(ch, 0) * weights[i % 3]
-    return total % 10
-
-
 def _validate_mrz(text: str) -> bool:
-    """Return True if two MRZ lines are present and the first passes P<IND check."""
-    lines = [ln.strip() for ln in text.splitlines()
-             if re.match(r"^[A-Z0-9<]{30,44}$", ln.strip())]
-    if len(lines) < 2:
-        return False
-    # Quick structural checks on line 1
-    line1 = lines[-2] if len(lines) >= 2 else lines[0]
-    if len(line1) != 44 or not line1.startswith("P<IND") or "<<" not in line1[5:]:
-        return False
-    # Check digit on passport number (positions 44–52 of line 2, chars 0-8+check)
-    try:
-        line2 = lines[-1]
-        if (len(line2) != 44 or line2[10:13] != "IND"
-                or not line2[13:19].isdigit() or not line2[21:27].isdigit()):
-            return False
-        # Passport number field (0:9) + check (9)
-        pn_check_ok = _mrz_check_digit(line2[0:9]) == int(line2[9])
-        return pn_check_ok
-    except Exception:
-        return False
+    lines = [line.strip() for line in text.upper().splitlines() if _MRZ_LINE_RE.fullmatch(line.strip())]
+    return validate_passport_mrz(lines[-2:])["checksum_valid"]
 
 
 # ---------------------------------------------------------------------------
@@ -211,6 +183,20 @@ def classify_document_type(text: str) -> ClassificationResult:
     5. Tier decision
     """
     upper = text.upper()
+    # A scan may contain two IDs. Decide this before disqualifiers or the MRZ
+    # shortcut discard evidence belonging to the second document.
+    candidates = [
+        kind for kind, heading in _ID_HEADINGS.items()
+        if re.search(r"\b(?:" + heading + r")\b", upper)
+        and any(pattern.search(upper) for pattern in _S2_COMPILED[kind])
+    ]
+    if len(candidates) > 1:
+        return ClassificationResult(
+            doc_type="unknown", confidence=0.0, tier="ambiguous",
+            secondary_review_recommended=True, ambiguous_candidates=candidates,
+            signals=["multiple_document_signatures"], per_type_scores={},
+            reason_code="multi_type_match",
+        )
     signals: list[str] = []
     raw_scores: dict[str, float] = {t: 0.0 for t in _S2_PATTERNS}
 
@@ -381,7 +367,7 @@ def route_to_checklist(result: ClassificationResult, is_edoc: bool = False) -> s
 # Require an ID pattern, a document-specific heading, and a separate form field.
 # Generic words or a number in a caption are insufficient to admit an image.
 _ID_HEADINGS = {
-    "aadhaar": r"UIDAI|AADHAAR|UNIQUE IDENTIFICATION|आधार|GOVERNMENT OF INDIA",
+    "aadhaar": r"UIDAI|AADHAAR|UNIQUE IDENTIFICATION|आधार",
     "pan": r"INCOME TAX|PERMANENT ACCOUNT NUMBER|आयकर",
     "passport": r"PASSPORT|REPUBLIC OF INDIA",
     "driving_licence": r"DRIVING LICEN[CS]E|TRANSPORT DEPARTMENT|MOTOR VEHICLES",
@@ -403,11 +389,12 @@ def supports_screening(ocr: dict) -> bool:
     text = ocr.get("normalized_ocr_text", ocr.get("raw_ocr_text", ""))
     signals = classification.get("signals", [])
     if kind == "passport" and "s2:mrz_checksum_valid" in signals:
-        return bool(re.search(r"^P<IND", text, re.MULTILINE))
+        return True
     return bool(
         f"s2:{kind}_full_match" in signals
         and ocr.get("extracted_fields", {}).get("id_number")
-        and re.search(r"\b(?:" + _ID_HEADINGS[kind] + r")\b", text, re.IGNORECASE)
+        and (re.search(r"\b(?:" + _ID_HEADINGS[kind] + r")\b", text, re.IGNORECASE)
+             or (kind == "aadhaar" and "GOVERNMENT OF INDIA" in text.upper()))
         and _FIELD_LABEL.search(text)
     )
 

@@ -9,6 +9,7 @@ process pay the initialisation cost only once.
 
 from __future__ import annotations
 
+from datetime import datetime
 from functools import lru_cache
 from threading import Lock
 
@@ -228,7 +229,6 @@ _DOB_LABELLED_RE = re.compile(
     r"([0-9]{1,2}[/\-.][0-9]{1,2}[/\-.][0-9]{2,4})",
     re.IGNORECASE,
 )
-_DATE_BARE_RE = re.compile(r"\b([0-9]{1,2}[/\-.][0-9]{1,2}[/\-.][0-9]{2,4})\b")
 _NAME_LABEL_RE = re.compile(r"(?:^|\n)\s*NAME\s*[:\-]\s*(.+)", re.IGNORECASE)
 _FATHER_RE = re.compile(
     r"(?:FATHER(?:'?S)?\s+NAME|S/O|D/O|W/O)\s*[:\-]?\s*(.+)", re.IGNORECASE
@@ -248,7 +248,8 @@ _EXPIRY_RE = re.compile(
     r"([0-9]{1,2}[/\-.][0-9]{1,2}[/\-.][0-9]{2,4})",
     re.IGNORECASE,
 )
-_AADHAAR_NUM_RE = re.compile(r"\b\d{4}[\s-]+\d{4}[\s-]+\d{4}\b|\b\d{12}\b")
+_VID_RE = re.compile(r"\b[0-9]{4}(?:[ -]?[0-9]{4}){3}\b")
+_AADHAAR_NUM_RE = re.compile(r"\b\d{4}[ -]+\d{4}[ -]+\d{4}\b|\b\d{12}\b")
 _PAN_RE = re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b")
 _DL_NUM_RE = re.compile(r"\b([A-Z]{2}[ -]?\d{2}[ -]?\d{4}[ -]?\d{7})\b")
 _PASSPORT_NUM_RE = re.compile(r"\b([A-Z][0-9]{7})\b")
@@ -261,10 +262,16 @@ _MRZ_CANDIDATE_RE = re.compile(r"^[A-Z0-9<]{30,44}$")
 
 def _find_dob(text: str) -> str | None:
     m = _DOB_LABELLED_RE.search(text)
-    if m:
-        return m.group(1).strip()
-    dates = _DATE_BARE_RE.findall(text)
-    return dates[0] if dates else None
+    if not m:
+        return None
+    value = m.group(1)
+    normalized = re.sub(r"[.-]", "/", value)
+    year = normalized.rsplit("/", 1)[-1]
+    try:
+        datetime.strptime(normalized, "%d/%m/%Y" if len(year) == 4 else "%d/%m/%y")
+    except ValueError:
+        return None
+    return value
 
 
 def _find_name_label(text: str) -> str | None:
@@ -354,9 +361,9 @@ def _find_aadhaar_name(text: str, lines: list[str]) -> str | None:
 def _extract_aadhaar_fields(text: str, lines: list[str]) -> dict[str, Any]:
     fields: dict[str, Any] = {}
 
-    m = _AADHAAR_NUM_RE.search(text)
+    m = _AADHAAR_NUM_RE.search(_VID_RE.sub(" ", text))
     if m:
-        fields["id_number"] = re.sub(r"\s", "", m.group(0))
+        fields["id_number"] = re.sub(r"[\s-]", "", m.group(0))
 
     dob = _find_dob(text)
     if dob:
@@ -402,7 +409,8 @@ def _extract_pan_fields(text: str, lines: list[str]) -> dict[str, Any]:
 def _extract_passport_fields(text: str, lines: list[str]) -> dict[str, Any]:
     fields: dict[str, Any] = {}
 
-    mp = _PASSPORT_NUM_RE.search(text.upper())
+    printed = "\n".join(line for line in lines if not _MRZ_CANDIDATE_RE.fullmatch(line.strip().upper()))
+    mp = _PASSPORT_NUM_RE.search(printed.upper())
     if mp:
         fields["id_number"] = mp.group(1)
 
@@ -486,9 +494,9 @@ def _extract_dl_fields(text: str, lines: list[str]) -> dict[str, Any]:
 def _extract_unknown_fields(text: str) -> dict[str, Any]:
     """Best-effort extraction when document type is unknown."""
     fields: dict[str, Any] = {}
-    m = _AADHAAR_NUM_RE.search(text)
+    m = _AADHAAR_NUM_RE.search(_VID_RE.sub(" ", text))
     if m:
-        fields["id_number"] = re.sub(r"\s", "", m.group(0))
+        fields["id_number"] = re.sub(r"[\s-]", "", m.group(0))
     m2 = _PAN_RE.search(text.upper())
     if m2:
         fields["id_number"] = m2.group(0)

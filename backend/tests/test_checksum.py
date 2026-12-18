@@ -4,7 +4,7 @@ sys.path.insert(0, str(Path(__file__).parents[2] / 'backend'))
 from modules.checksum_validator import _verhoeff_check_digit, validate_aadhaar, validate_pan
 
 def test_verhoeff_generated_number():
-    base = '12345678901'
+    base = '23456789012'
     number = base + str(_verhoeff_check_digit(base))
     assert validate_aadhaar(number)['checksum_valid']
     assert not validate_aadhaar(number[:-1] + str((int(number[-1]) + 1) % 10))['checksum_valid']

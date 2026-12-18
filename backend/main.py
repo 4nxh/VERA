@@ -90,6 +90,7 @@ _WEIGHT_FACE_MISMATCH = 10  # reserved — face match is a stub
 # Helpers
 # ---------------------------------------------------------------------------
 
+_SCREENING_VERSION = 3
 _ALLOWED_SUFFIXES = {".jpg", ".jpeg", ".png", ".pdf"}
 
 
@@ -137,7 +138,7 @@ def _save_upload(upload: UploadFile) -> str:
     """Persist the upload to a temp file ready for OCR.
 
     For PDFs: renders the first page to JPEG using _pdf_to_image.
-    For images: converts to RGB and downscales to ≤1600px if needed.
+    For images: validates the image and preserves the uploaded bytes.
     """
     suffix = Path(upload.filename or "document.jpg").suffix.lower()
     if suffix not in _ALLOWED_SUFFIXES:
@@ -167,6 +168,8 @@ def _save_upload(upload: UploadFile) -> str:
             if image.format not in {"JPEG", "PNG"}:
                 raise ValueError("Unsupported image data")
             image.verify()
+        with Image.open(tmp) as image:
+            image.load()  # Some JPEG decoders detect truncated pixels only during decoding.
     except Exception as exc:
         tmp.unlink(missing_ok=True)
         raise HTTPException(422, "Flagged upload: provide a readable JPEG, PNG or PDF document.") from exc
@@ -217,6 +220,8 @@ def _run_screening(image_path: str) -> dict:
     """Execute the full forensic pipeline and return aggregated results."""
 
     ocr = extract_document(image_path)
+    if ocr.get("classification", {}).get("tier") == "ambiguous":
+        raise HTTPException(422, "Flagged upload: conflicting document types. Submit one clearly readable ID at a time.")
     if not supports_screening(ocr):
         raise HTTPException(
             422, "Flagged upload: no supported identity document could be recognized with enough confidence. "
@@ -287,7 +292,7 @@ def _run_screening(image_path: str) -> dict:
         "doc_type_classification": ocr.get("classification", {}),
         "verification": verification,
         "module_results": {
-            "screening_version": 2,
+            "screening_version": _SCREENING_VERSION,
             "review_reasons": review_reasons,
             "ocr": ocr,
             "checksum": checksum,
@@ -402,8 +407,8 @@ def list_cases() -> list[dict]:
             {
                 "case_id": row.case_id,
                 "document_type": row.document_type,
-                "risk_score": row.risk_score if row.version == 2 else None,
-                "risk_level": row.risk_level if row.version == 2 else "RESCREEN",
+                "risk_score": row.risk_score if row.version == _SCREENING_VERSION else None,
+                "risk_level": row.risk_level if row.version == _SCREENING_VERSION else "RESCREEN",
                 "timestamp": row.created_at.isoformat(),
             }
             for row in rows
@@ -418,7 +423,7 @@ def get_case(case_id: str) -> dict:
         if row is None:
             raise HTTPException(status_code=404, detail=f"Case {case_id!r} not found.")
         modules = json.loads(row.module_results)
-        current = modules.get("screening_version") == 2
+        current = modules.get("screening_version") == _SCREENING_VERSION
         return {
             "case_id": row.case_id,
             "document_type": row.document_type,

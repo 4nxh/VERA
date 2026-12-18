@@ -1,5 +1,6 @@
 """Format and checksum validation for Indian identity document numbers."""
 
+from datetime import datetime
 import re
 from typing import Any
 
@@ -31,7 +32,7 @@ _INV = (0, 4, 3, 2, 1, 5, 6, 7, 8, 9)
 
 def verhoeff_check(number: str) -> bool:
     """Return whether all digits, including the check digit, pass Verhoeff."""
-    if not number.isdigit() or len(number) != 12:
+    if not re.fullmatch(r"[0-9]{12}", number):
         return False
     state = 0
     for position, digit in enumerate(reversed(number)):
@@ -47,19 +48,23 @@ def _verhoeff_check_digit(first_eleven: str) -> int:
 
 
 def validate_aadhaar(number: str | None) -> dict[str, Any]:
-    normalized = re.sub(r"\s+", "", number or "")
-    valid = verhoeff_check(normalized)
+    normalized = re.sub(r"[ -]", "", (number or "").strip())
+    digit_valid = verhoeff_check(normalized)
+    format_valid = bool(re.fullmatch(r"[2-9][0-9]{11}", normalized))
+    valid = format_valid and digit_valid
     expected = None
     computed = None
-    if len(normalized) == 12 and normalized.isdigit():
+    if re.fullmatch(r"[0-9]{12}", normalized):
         computed = _verhoeff_check_digit(normalized[:11])
         expected = int(normalized[-1])
     return {
         "checksum_valid": valid,
         "check_type": "verhoeff",
+        "format_valid": format_valid,
+        "verhoeff_valid": digit_valid,
         "expected_check_digit": expected,
         "computed_check_digit": computed,
-        "verdict": "PASS - Aadhaar number passes Verhoeff validation" if valid else "FAIL - ID number does not pass Aadhaar checksum validation",
+        "verdict": "PASS - Aadhaar number passes Verhoeff validation" if valid else "FAIL - Aadhaar number failed format or check-digit validation",
     }
 
 
@@ -107,18 +112,43 @@ def mrz_check_digit(value: str) -> int:
     return total % 10
 
 
-def validate_passport_mrz(lines: list[str] | None) -> dict[str, Any]:
-    if not lines or len(lines) < 2:
-        return {"checksum_valid": False, "check_type": "mrz", "checks": {}, "verdict": "FLAG - Passport MRZ was not found"}
-    line = lines[-1].strip().upper()
+def _mrz_calendar_date(value: str) -> bool:
+    # Only month/day validity is assessable without resolving the century.
+    try:
+        datetime.strptime("20" + value, "%Y%m%d")
+        return value.isascii() and value.isdigit() and len(value) == 6
+    except ValueError:
+        return False
+
+
+def validate_passport_mrz(lines: list[str] | None, printed_number: str | None = None) -> dict[str, Any]:
     checks: dict[str, bool] = {}
-    if len(line) == 44 and re.fullmatch(r"[A-Z0-9<]+", line) and all(line[i] in "0123456789" for i in (9, 19, 27, 43)):
-        checks["passport_number"] = mrz_check_digit(line[0:9]) == int(line[9])
-        checks["dob"] = mrz_check_digit(line[13:19]) == int(line[19])
-        checks["expiry"] = mrz_check_digit(line[21:27]) == int(line[27])
-        checks["composite"] = mrz_check_digit(line[0:10] + line[13:20] + line[21:28] + line[28:42]) == int(line[43])
+    if lines and len(lines) == 2:
+        header, line = (part.strip().upper() for part in lines)
+        checks["header"] = bool(re.fullmatch(r"P[A-Z<]IND[A-Z<]{39}", header) and header[5:].strip("<"))
+        if re.fullmatch(r"[A-Z0-9<]{44}", line):
+            # ICAO Doc 9303 part 4, sections 4.2.2.2 and 4.2.4 (TD3).
+            fields = {"passport_number": (0, 9), "dob": (13, 19), "expiry": (21, 27)}
+            for key, (start, end) in fields.items():
+                checks[key] = line[end] == str(mrz_check_digit(line[start:end]))
+            checks["identity_fields"] = bool(line[:9].strip("<")) and line[10:13] == "IND" and line[20] in "MF<"
+            checks["calendar_dates"] = _mrz_calendar_date(line[13:19]) and _mrz_calendar_date(line[21:27])
+            optional = line[28:42]
+            checks["optional_data"] = (
+                line[42] == str(mrz_check_digit(optional))
+                or (optional == "<" * 14 and line[42] == "<")
+            )
+            composite = line[:10] + line[13:20] + line[21:43]
+            checks["composite"] = line[43] == str(mrz_check_digit(composite))
+            if printed_number:
+                checks["printed_number"] = printed_number.strip().upper() == line[:9].rstrip("<")
+        else:
+            checks["line_length_and_characters"] = False
     valid = bool(checks) and all(checks.values())
-    return {"checksum_valid": valid, "check_type": "mrz", "checks": checks, "verdict": "PASS - Passport MRZ check digits are valid" if valid else "FAIL - One or more passport MRZ check digits are invalid"}
+    failed = ", ".join(key.replace("_", " ") for key, ok in checks.items() if not ok)
+    reason = failed or "two complete MRZ lines required"
+    verdict = "PASS - Passport MRZ checks passed" if valid else f"REVIEW - Passport MRZ: {reason}"
+    return {"checksum_valid": valid, "check_type": "mrz", "checks": checks, "verdict": verdict}
 
 
 def validate_document_number(doc_type: str, number: str | None, mrz_lines: list[str] | None = None) -> dict[str, Any]:
@@ -127,7 +157,7 @@ def validate_document_number(doc_type: str, number: str | None, mrz_lines: list[
     if doc_type == "pan":
         return validate_pan(number)
     if doc_type == "passport":
-        return validate_passport_mrz(mrz_lines)
+        return validate_passport_mrz(mrz_lines, number)
     if doc_type == "driving_licence":
         return validate_driving_licence(number)
     return {"checksum_valid": False, "check_type": "unknown", "verdict": "FLAG - Document number could not be validated"}
