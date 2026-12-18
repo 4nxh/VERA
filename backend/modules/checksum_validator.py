@@ -112,7 +112,7 @@ def validate_passport_mrz(lines: list[str] | None) -> dict[str, Any]:
         return {"checksum_valid": False, "check_type": "mrz", "checks": {}, "verdict": "FLAG - Passport MRZ was not found"}
     line = lines[-1].strip().upper()
     checks: dict[str, bool] = {}
-    if len(line) >= 44:
+    if len(line) == 44 and re.fullmatch(r"[A-Z0-9<]+", line) and all(line[i] in "0123456789" for i in (9, 19, 27, 43)):
         checks["passport_number"] = mrz_check_digit(line[0:9]) == int(line[9])
         checks["dob"] = mrz_check_digit(line[13:19]) == int(line[19])
         checks["expiry"] = mrz_check_digit(line[21:27]) == int(line[27])

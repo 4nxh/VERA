@@ -85,7 +85,7 @@ _S1: dict[str, list[str]] = {
 # S2 — ID-number regex patterns (string patterns, compiled below)
 _S2_PATTERNS: dict[str, list[str]] = {
     "aadhaar": [
-        r"\b\d{4}\s\d{4}\s\d{4}\b",           # full grouped: XXXX XXXX XXXX
+        r"\b\d{4}[ -]?\d{4}[ -]?\d{4}\b",           # full grouped: XXXX XXXX XXXX
         r"\bXXXX\sXXXX\s\d{4}\b",              # masked variant
         r"\b\d{4}\s\d{4}\s\d{4}\s\d{4}\b",    # VID: 16-digit grouped
     ],
@@ -181,12 +181,13 @@ def _validate_mrz(text: str) -> bool:
         return False
     # Quick structural checks on line 1
     line1 = lines[-2] if len(lines) >= 2 else lines[0]
-    if not line1.startswith("P<IND") and not line1.startswith("P<"):
+    if len(line1) != 44 or not line1.startswith("P<IND") or "<<" not in line1[5:]:
         return False
     # Check digit on passport number (positions 44–52 of line 2, chars 0-8+check)
     try:
         line2 = lines[-1]
-        if len(line2) < 44:
+        if (len(line2) != 44 or line2[10:13] != "IND"
+                or not line2[13:19].isdigit() or not line2[21:27].isdigit()):
             return False
         # Passport number field (0:9) + check (9)
         pn_check_ok = _mrz_check_digit(line2[0:9]) == int(line2[9])
@@ -375,6 +376,40 @@ def route_to_checklist(result: ClassificationResult, is_edoc: bool = False) -> s
     if result["tier"] in ("low", "ambiguous"):
         return "unknown"
     return result["doc_type"]
+
+
+# Require an ID pattern, a document-specific heading, and a separate form field.
+# Generic words or a number in a caption are insufficient to admit an image.
+_ID_HEADINGS = {
+    "aadhaar": r"UIDAI|AADHAAR|UNIQUE IDENTIFICATION|आधार|GOVERNMENT OF INDIA",
+    "pan": r"INCOME TAX|PERMANENT ACCOUNT NUMBER|आयकर",
+    "passport": r"PASSPORT|REPUBLIC OF INDIA",
+    "driving_licence": r"DRIVING LICEN[CS]E|TRANSPORT DEPARTMENT|MOTOR VEHICLES",
+}
+_FIELD_LABEL = re.compile(
+    r"\b(?:DOB|D\.O\.B|DATE OF BIRTH|YEAR OF BIRTH|FATHER.?S NAME|"
+    r"MALE|FEMALE|NATIONALITY|PLACE OF ISSUE|CLASS OF VEHICLE|VALIDITY)\b",
+    re.IGNORECASE,
+)
+
+
+def supports_screening(ocr: dict) -> bool:
+    kind = ocr.get("detected_doc_type")
+    classification = ocr.get("classification", {})
+    if kind not in _ID_HEADINGS or classification.get("doc_type") != kind:
+        return False
+    if classification.get("tier") not in {"medium", "high"} or ocr.get("confidence", 0) < 0.4:
+        return False
+    text = ocr.get("normalized_ocr_text", ocr.get("raw_ocr_text", ""))
+    signals = classification.get("signals", [])
+    if kind == "passport" and "s2:mrz_checksum_valid" in signals:
+        return bool(re.search(r"^P<IND", text, re.MULTILINE))
+    return bool(
+        f"s2:{kind}_full_match" in signals
+        and ocr.get("extracted_fields", {}).get("id_number")
+        and re.search(r"\b(?:" + _ID_HEADINGS[kind] + r")\b", text, re.IGNORECASE)
+        and _FIELD_LABEL.search(text)
+    )
 
 
 def checklist_id(doc_type: str, is_edoc: bool = False) -> str:

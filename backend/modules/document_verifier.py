@@ -156,8 +156,10 @@ def _checks_aadhaar(
     elif metadata.get("timestamp_anomaly"):
         red_flags.append("Metadata timestamp anomaly: modification date precedes capture date")
         checks.append(_verified_absent("Clean image metadata", "Timestamp anomaly in EXIF"))
+    elif metadata.get("exif_present"):
+        checks.append(_verified_present("No anomaly detected in available metadata"))
     else:
-        checks.append(_verified_present("Clean image metadata"))
+        checks.append(_not_assessable("Image metadata", "No EXIF data available"))
 
     # --- Confidence ---
     confidence = "high" if not red_flags and id_ok else ("medium" if id_ok else "low")
@@ -221,8 +223,10 @@ def _checks_pan(
     if metadata.get("editing_software_detected") or metadata.get("timestamp_anomaly"):
         checks.append(_verified_absent("Clean image metadata", "Editing software or timestamp anomaly in EXIF"))
         red_flags.append("Metadata anomaly detected")
+    elif metadata.get("exif_present"):
+        checks.append(_verified_present("No anomaly detected in available metadata"))
     else:
-        checks.append(_verified_present("Clean image metadata"))
+        checks.append(_not_assessable("Image metadata", "No EXIF data available"))
 
     confidence = "high" if not red_flags and id_ok else ("medium" if id_ok else "low")
     return checks, red_flags, confidence
@@ -278,8 +282,10 @@ def _checks_passport(
     if metadata.get("editing_software_detected") or metadata.get("timestamp_anomaly"):
         checks.append(_verified_absent("Clean image metadata"))
         red_flags.append("Metadata anomaly detected")
+    elif metadata.get("exif_present"):
+        checks.append(_verified_present("No anomaly detected in available metadata"))
     else:
-        checks.append(_verified_present("Clean image metadata"))
+        checks.append(_not_assessable("Image metadata", "No EXIF data available"))
 
     confidence = "high" if not red_flags and id_ok and mrz else ("medium" if id_ok else "low")
     return checks, red_flags, confidence
@@ -327,8 +333,10 @@ def _checks_driving_licence(
     if metadata.get("editing_software_detected") or metadata.get("timestamp_anomaly"):
         checks.append(_verified_absent("Clean image metadata"))
         red_flags.append("Metadata anomaly detected")
+    elif metadata.get("exif_present"):
+        checks.append(_verified_present("No anomaly detected in available metadata"))
     else:
-        checks.append(_verified_present("Clean image metadata"))
+        checks.append(_not_assessable("Image metadata", "No EXIF data available"))
 
     confidence = "high" if not red_flags and id_ok else ("medium" if id_ok else "low")
     return checks, red_flags, confidence

@@ -9,6 +9,9 @@ process pay the initialisation cost only once.
 
 from __future__ import annotations
 
+from functools import lru_cache
+from threading import Lock
+
 import logging
 import re
 import tempfile
@@ -142,16 +145,34 @@ def _ocr_pytesseract(image_path: str) -> tuple[str, float]:
         return "", 0.0
 
 
-def extract_text(image_path: str) -> tuple[str, float]:
-    """Run OCR and return (raw_text, mean_confidence).
+class OCRUnavailable(RuntimeError):
+    pass
 
-    Tries EasyOCR first; falls back to pytesseract if the result is empty.
-    """
-    text, confidence = _ocr_easyocr(image_path)
-    if not text.strip():
-        logger.info("EasyOCR returned empty text; trying pytesseract fallback.")
-        text, confidence = _ocr_pytesseract(image_path)
-    return text, confidence
+
+@lru_cache(maxsize=1)
+def _local_reader():
+    from rapidocr_onnxruntime import RapidOCR
+    return RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
+
+
+_reader_lock = Lock()
+
+
+def extract_text(image_path: str) -> tuple[str, float]:
+    """Use the packaged local reader, preserving older optional OCR backends."""
+    try:
+        with _reader_lock:
+            rows, _ = _local_reader()(image_path)
+        if not rows:
+            return "", 0.0
+        return "\n".join(row[1] for row in rows), sum(row[2] for row in rows) / len(rows)
+    except Exception as exc:
+        logger.warning("Packaged OCR failed: %s", exc)
+        for engine in (_ocr_easyocr, _ocr_pytesseract):
+            text, confidence = engine(image_path)
+            if text.strip():
+                return text, confidence
+        raise OCRUnavailable("Text recognition is unavailable. Please retry later.") from exc
 
 
 # ---------------------------------------------------------------------------
@@ -229,7 +250,7 @@ _EXPIRY_RE = re.compile(
 )
 _AADHAAR_NUM_RE = re.compile(r"\b\d{4}[\s-]+\d{4}[\s-]+\d{4}\b|\b\d{12}\b")
 _PAN_RE = re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b")
-_DL_NUM_RE = re.compile(r"\b([A-Z]{2}[0-9A-Z]{8,18})\b")
+_DL_NUM_RE = re.compile(r"\b([A-Z]{2}[ -]?\d{2}[ -]?\d{4}[ -]?\d{7})\b")
 _PASSPORT_NUM_RE = re.compile(r"\b([A-Z][0-9]{7})\b")
 _MRZ_CANDIDATE_RE = re.compile(r"^[A-Z0-9<]{30,44}$")
 
@@ -494,13 +515,29 @@ def extract_fields(text: str, doc_type: str) -> dict[str, Any]:
     return _extract_unknown_fields(text)
 
 
+# OCR often joins words within a printed field. Restore only known labels.
+_PRINTED_LABELS = (
+    "Government of India", "Income Tax Department", "Permanent Account Number Card",
+    "Permanent Account Number", "Unique Identification Authority", "Republic of India",
+    "Driving Licence", "Driving License", "Transport Department", "Year of Birth",
+    "Date of Birth", "Place of Issue", "Class of Vehicle", "Father's Name",
+)
+_LABEL_PATTERNS = [
+    (re.compile(r"\b" + r"[ \t]*".join(map(re.escape, label.split())) + r"\b", re.I), label)
+    for label in _PRINTED_LABELS
+]
+
+
 def extract_document(image_path: str) -> dict[str, Any]:
     """Run OCR on *image_path* and return structured document data.
 
     Returns a dict with keys: detected_doc_type, extracted_fields,
     raw_ocr_text, confidence, classification (full ClassificationResult).
     """
-    text, confidence = extract_text(image_path)
+    raw_text, confidence = extract_text(image_path)
+    text = raw_text
+    for pattern, label in _LABEL_PATTERNS:
+        text = pattern.sub(label, text)
 
     # Run the scored classifier for full result including tier/signals
     classification: dict[str, Any] = {}
@@ -517,18 +554,8 @@ def extract_document(image_path: str) -> dict[str, Any]:
     return {
         "detected_doc_type": doc_type,
         "extracted_fields": extract_fields(text, doc_type),
-        "raw_ocr_text": text,
+        "raw_ocr_text": raw_text,
+        "normalized_ocr_text": text,
         "confidence": confidence,
         "classification": classification,
     }
-
-
-# ---------------------------------------------------------------------------
-# Pre-warm the OCR reader at import time so the first HTTP request is never
-# the one paying the ~3-5 second EasyOCR initialisation cost.
-# This runs once when uvicorn imports the module on startup.
-# ---------------------------------------------------------------------------
-try:
-    _get_reader()
-except Exception:
-    pass

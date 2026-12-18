@@ -37,7 +37,7 @@ function riskBadgeClass(level) {
 }
 
 function riskLabel(level) {
-  return { HIGH: 'CRITICAL', MEDIUM: 'REVIEW', LOW: 'SECURE' }[level] ?? level ?? '—';
+  return { HIGH: 'CRITICAL', MEDIUM: 'REVIEW', LOW: 'LOW RISK', RESCREEN: 'RESCREEN' }[level] ?? level ?? '—';
 }
 
 function riskRotate(level) {
@@ -221,11 +221,11 @@ function TamperViewer({ result, originalSrc }) {
           PEAK_AMPLITUDE: <b style={{ color: 'var(--on-surface)' }}>{result.max_ela_value}/255</b>
         </span>
         <span style={{ marginLeft: 'auto', fontFamily: "'JetBrains Mono'", fontSize: 10, fontWeight: 800, textTransform: 'uppercase', color: 'var(--scan-green)', background: '#000', padding: '2px 8px', border: '2px solid var(--scan-green)' }}>
-          BLUE=CLEAN // RED=EDITED
+          BLUE=LOW DIFFERENCE // RED=HIGH DIFFERENCE
         </span>
       </div>
       <p style={{ fontFamily: "'JetBrains Mono'", fontSize: 12, fontWeight: 700, color: 'var(--on-surface-variant)', lineHeight: 1.5 }}>
-        We re-save the image and highlight pixels that changed — edited areas appear red or orange.
+        The colors show differences after JPEG compression. Text, edges and prior compression can also produce bright regions.
         <TechNote>Error Level Analysis (ELA): JPEG re-compression at quality=90, amplification ×25, JET colormap. BGR→RGB conversion applied before encoding.</TechNote>
       </p>
     </div>
@@ -364,7 +364,7 @@ function UploadScreen({ onResult }) {
             <div className="vera-notice-warn" style={{ marginTop: 12 }}>
               <Icon name="warning" size={28} />
               <div>
-                <div className="text-label" style={{ marginBottom: 4 }}>CONNECTION_ERROR</div>
+                <div className="text-label" style={{ marginBottom: 4 }}>SCREENING NOTICE</div>
                 <div className="text-body-md">{error}</div>
               </div>
             </div>
@@ -384,7 +384,7 @@ function UploadScreen({ onResult }) {
                 </div>
               </div>
               {[
-                { num: '01', title: 'Text Reading', sub: 'Reads name, number, and key fields', tech: 'EasyOCR + PyTesseract ensemble' },
+                { num: '01', title: 'Text Reading', sub: 'Reads name, number, and key fields', tech: 'Local text recognition ensemble' },
                 { num: '02', title: 'ID Number Check', sub: 'Verifies number follows official format', tech: 'Verhoeff D₅ / ICAO 9303 MRZ / PAN regex' },
                 { num: '03', title: 'Photo Tampering Scan', sub: 'Detects edited or pasted regions', tech: 'Error Level Analysis (ELA), JPEG Q=90, amp×25' },
                 { num: '04', title: 'Hidden File Details', sub: 'Checks for editing software fingerprints', tech: 'EXIF metadata via PIL.ExifTags.TAGS' },
@@ -528,7 +528,7 @@ function RiskScoreGuideCard({ currentScore }) {
             color: 'var(--acid-green-dark)',
             letterSpacing: '0.05em'
           }}>
-            SAFE
+            LOW
           </div>
           {/* Segment 2: Review 30-60% */}
           <div style={{
@@ -586,7 +586,7 @@ function RiskScoreGuideCard({ currentScore }) {
                 0% – 29%
               </span>
               <span style={{ fontWeight: 800, fontSize: 13, textTransform: 'uppercase' }}>
-                SAFE / GENUINE
+                LOW RISK
               </span>
             </div>
             {isSafe && (
@@ -596,7 +596,7 @@ function RiskScoreGuideCard({ currentScore }) {
             )}
           </div>
           <p style={{ fontSize: 11, lineHeight: 1.4, margin: 0, fontWeight: 600, opacity: 0.9 }}>
-            Passed security checks; no major alteration or forgery detected.
+            Few risk signals were detected in the available evidence.
           </p>
         </div>
 
@@ -680,9 +680,16 @@ function RiskScoreGuideCard({ currentScore }) {
 
 function ResultsScreen({ result, previewSrc, onBack }) {
   const { overall_risk_score, risk_level, module_results, case_id, timestamp } = result;
+  if (risk_level === 'RESCREEN') {
+    return <div className="vera-card" style={{ padding: 24 }}>
+      <h1>Rescreen required</h1>
+      <p>This case predates the document recognition checks. Upload the document again for a current assessment.</p>
+      <button className="btn-secondary" onClick={onBack}>Back to upload</button>
+    </div>;
+  }
   const { ocr, checksum, tampering, metadata } = module_results;
 
-  const checksumOk = checksum?.checksum_valid !== false;
+  const checksumOk = checksum?.checksum_valid === true;
   const tampered = tampering?.suspicious_regions_detected;
   const metaFlag = metadata?.editing_software_detected || metadata?.timestamp_anomaly;
   const ocrOk = ocr.confidence > 0.4;
@@ -759,7 +766,7 @@ function ResultsScreen({ result, previewSrc, onBack }) {
               <tbody>
                 <tr style={{ borderBottom: '2px dashed #000' }}>
                   <td style={{ padding: '12px 4px', fontSize: 16, fontWeight: 700, textTransform: 'uppercase' }}>
-                    Text Reading<TechNote>EasyOCR + PyTesseract</TechNote>
+                    Text Reading<TechNote>Local text recognition</TechNote>
                   </td>
                   <td style={{ padding: '12px 4px' }}>
                     <span className="sticker-badge rotate-neg1" style={{ background: ocrOk ? 'var(--acid-green)' : 'var(--primary)', color: ocrOk ? 'var(--acid-green-dark)' : 'var(--on-primary)', boxShadow: '2px 2px 0 #000' }}>
@@ -791,11 +798,11 @@ function ResultsScreen({ result, previewSrc, onBack }) {
                   </td>
                   <td style={{ padding: '12px 4px' }}>
                     <span className="sticker-badge rotate-neg2" style={{ background: tampered ? 'var(--secondary-container)' : 'var(--acid-green)', color: tampered ? 'var(--on-secondary-container)' : 'var(--acid-green-dark)', boxShadow: '2px 2px 0 #000' }}>
-                      {tampered ? 'SUSPECT' : 'PASS'}
+                      {tampered ? 'REVIEW' : 'NO FLAG'}
                     </span>
                   </td>
                   <td style={{ padding: '12px 4px', textAlign: 'right', fontWeight: 700, color: tampered ? 'var(--primary)' : 'var(--on-surface)' }}>
-                    {tampered ? `${tampering.region_count} zones` : 'CLEAN'}
+                    {tampered ? `${tampering.region_count} zones` : 'NO FLAG'}
                   </td>
                 </tr>
                 <tr>
@@ -804,11 +811,11 @@ function ResultsScreen({ result, previewSrc, onBack }) {
                   </td>
                   <td style={{ padding: '12px 4px' }}>
                     <span className="sticker-badge rotate-pos1" style={{ background: metaFlag ? 'var(--primary)' : 'var(--acid-green)', color: metaFlag ? 'var(--on-primary)' : 'var(--acid-green-dark)', boxShadow: '2px 2px 0 #000' }}>
-                      {metaFlag ? 'FLAGGED' : 'PASS'}
+                      {metaFlag ? 'FLAGGED' : metadata?.exif_present ? 'NO FLAG' : 'NO DATA'}
                     </span>
                   </td>
                   <td style={{ padding: '12px 4px', textAlign: 'right', fontWeight: 700, color: metaFlag ? 'var(--primary)' : 'var(--on-surface)' }}>
-                    {metaFlag ? `${metadata?.flags?.length ?? '?'} flags` : 'CLEAN'}
+                    {metaFlag ? `${metadata?.flags?.length ?? '?'} flags` : metadata?.exif_present ? 'NO FLAG' : '—'}
                   </td>
                 </tr>
               </tbody>
@@ -827,7 +834,7 @@ function ResultsScreen({ result, previewSrc, onBack }) {
           <ModuleCard number="3" title="Photo Tampering Scan" verdict={
             tampering?.verdict
               ?.replace('Possible tampering detected', 'Photo may have been edited')
-              ?.replace('No large suspicious ELA region detected', 'Photo appears unedited')
+              ?.replace('No large suspicious ELA region detected', 'No large compression anomaly detected')
               ?.replace(/peak ELA value/gi, 'scan intensity')
           }>
             <TamperViewer result={tampering} originalSrc={previewSrc} />
@@ -866,7 +873,7 @@ function ResultsScreen({ result, previewSrc, onBack }) {
           <div className="score-block">
             {/* Diagonal ribbon — FLAGGED / VERIFIED / REVIEW */}
             {risk_level === 'HIGH' && <div className="ribbon">FLAGGED</div>}
-            {risk_level === 'LOW' && <div className="ribbon" style={{ background: 'var(--acid-green)', color: 'var(--acid-green-dark)', borderColor: '#000' }}>VERIFIED</div>}
+            {risk_level === 'LOW' && <div className="ribbon" style={{ background: 'var(--acid-green)', color: 'var(--acid-green-dark)', borderColor: '#000' }}>LOW RISK</div>}
             {risk_level === 'MEDIUM' && <div className="ribbon" style={{ background: 'var(--secondary-container)', color: 'var(--on-secondary-container)' }}>REVIEW</div>}
 
             <div style={{ position: 'relative', zIndex: 0 }}>
@@ -876,12 +883,19 @@ function ResultsScreen({ result, previewSrc, onBack }) {
                 <span style={{ color: 'var(--secondary-container)' }}>{overall_risk_score}%</span>
               </div>
               <p className="text-body-md" style={{ marginTop: 16, borderTop: '4px solid #000', paddingTop: 16, color: 'var(--on-tertiary-container)', textTransform: 'none' }}>
-                {risk_level === 'LOW' ? 'This document appears genuine. All checks passed.' :
+                {risk_level === 'LOW' ? 'Recognized document. The checks found limited signs of alteration.' :
                  risk_level === 'MEDIUM' ? 'Some concerns detected. Manual review recommended.' :
                  'Critical anomalies detected. Manual review mandated.'}
               </p>
             </div>
           </div>
+
+          {module_results.review_reasons?.length > 0 && (
+            <section className="vera-card" style={{ padding: 24 }}>
+              <h2>Reasons for review</h2>
+              <ul>{module_results.review_reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
+            </section>
+          )}
 
           {/* Risk Score Range Guide Card */}
           <RiskScoreGuideCard currentScore={overall_risk_score} />
@@ -937,7 +951,7 @@ function HistoryScreen({ cases, loading, onSelectCase }) {
   const total = cases.length;
   const flagged = cases.filter(c => c.risk_level === 'HIGH').length;
   const clear = cases.filter(c => c.risk_level === 'LOW').length;
-  const clearPct = total > 0 ? ((clear / total) * 100).toFixed(0) : 100;
+  const clearPct = total > 0 ? ((clear / total) * 100).toFixed(0) : 0;
 
   return (
     <div>
@@ -971,9 +985,9 @@ function HistoryScreen({ cases, loading, onSelectCase }) {
           <span className="metric-sub">High risk results</span>
         </div>
         <div className="metric-card">
-          <span className="metric-label">Documents Cleared</span>
+          <span className="metric-label">Low-risk screenings</span>
           <span className="metric-val" style={{ color: 'var(--acid-green-dark)' }}>{clearPct}%</span>
-          <span className="metric-sub">Appear genuine</span>
+          <span className="metric-sub">Share of all cases</span>
         </div>
         <div className="metric-card">
           <span className="metric-label">Avg Check Time</span>
@@ -1045,13 +1059,13 @@ function HistoryScreen({ cases, loading, onSelectCase }) {
                 <span
                   className={`sticker-badge ${riskRotate(row.risk_level)}`}
                   style={{
-                    background: row.risk_level === 'HIGH' ? 'var(--error)' : row.risk_level === 'MEDIUM' ? 'var(--secondary-container)' : 'var(--acid-green)',
-                    color: row.risk_level === 'HIGH' ? 'var(--on-error)' : row.risk_level === 'MEDIUM' ? 'var(--on-secondary-container)' : 'var(--acid-green-dark)',
+                    background: row.risk_level === 'HIGH' ? 'var(--error)' : row.risk_level !== 'LOW' ? 'var(--secondary-container)' : 'var(--acid-green)',
+                    color: row.risk_level === 'HIGH' ? 'var(--on-error)' : row.risk_level !== 'LOW' ? 'var(--on-secondary-container)' : 'var(--acid-green-dark)',
                     boxShadow: row.risk_level === 'HIGH' ? '4px 4px 0 #000' : '2px 2px 0 #000',
                     animation: row.risk_level === 'HIGH' ? 'pulse 1.5s infinite' : undefined,
                   }}
                 >
-                  {riskLabel(row.risk_level)}: {row.risk_score}
+                  {riskLabel(row.risk_level)}{row.risk_score != null && `: ${row.risk_score}`}
                 </span>
               </div>
               <div

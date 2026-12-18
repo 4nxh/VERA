@@ -26,6 +26,8 @@ from typing import Annotated
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
+from sqlalchemy import func
+
 from .database import Base, SessionLocal, engine
 from .models import ScreeningCase
 from .modules.checksum_validator import validate_document_number
@@ -33,7 +35,9 @@ from .modules.document_verifier import verify_document
 from .modules.face_match import match_faces
 from .modules.image_provenance import detect_provenance, ocr_confidence_cap, tamper_weight_modifier
 from .modules.metadata_forensics import analyze_metadata
-from .modules.ocr_extractor import extract_document
+from .modules.document_classifier import supports_screening
+from .modules.ocr_extractor import OCRUnavailable, extract_document
+from fastapi.responses import JSONResponse
 from .modules.tamper_detector import analyze_tampering
 
 logging.basicConfig(level=logging.INFO)
@@ -58,6 +62,11 @@ app = FastAPI(
     ),
     version="1.0.0",
 )
+
+@app.exception_handler(OCRUnavailable)
+async def ocr_unavailable(request, exc):
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -151,22 +160,16 @@ def _save_upload(upload: UploadFile) -> str:
         logger.info("PDF converted to image: %s", img_path)
         return str(img_path)
 
-    # Image path — normalize to RGB and downscale for OCR speed
+    # Preserve the original compression and EXIF for the forensic checks.
     from PIL import Image
     try:
-        img = Image.open(tmp)
-        if img.mode in ("RGBA", "P"):
-            img = img.convert("RGB")
-        max_dim = max(img.width, img.height)
-        if max_dim > 1600:
-            scale = 1600 / max_dim
-            new_size = (int(img.width * scale), int(img.height * scale))
-            img = img.resize(new_size, Image.Resampling.LANCZOS)
-        img.save(tmp, format="JPEG" if suffix in (".jpg", ".jpeg") else "PNG", quality=92)
+        with Image.open(tmp) as image:
+            if image.format not in {"JPEG", "PNG"}:
+                raise ValueError("Unsupported image data")
+            image.verify()
     except Exception as exc:
-        logger.warning("Image optimization failed (%s), keeping raw file", exc)
-
-    logger.info("Ready for OCR: %s (%d bytes)", tmp, tmp.stat().st_size)
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(422, "Flagged upload: provide a readable JPEG, PNG or PDF document.") from exc
     return str(tmp)
 
 
@@ -213,13 +216,19 @@ def _compute_risk_score(
 def _run_screening(image_path: str) -> dict:
     """Execute the full forensic pipeline and return aggregated results."""
 
+    ocr = extract_document(image_path)
+    if not supports_screening(ocr):
+        raise HTTPException(
+            422, "Flagged upload: no supported identity document could be recognized with enough confidence. "
+            "Upload a clear Aadhaar card, PAN card, Indian passport or driving licence with readable ID details."
+        )
+
     # Stage 0 — Provenance detection (runs before OCR so preprocessing is informed)
     provenance = detect_provenance(image_path)
     tw = tamper_weight_modifier(provenance)
     ocr_cap = ocr_confidence_cap(provenance)
 
     # Module 1 — OCR (provenance-aware preprocessing applied inside extract_document)
-    ocr = extract_document(image_path)
     doc_type: str = ocr["detected_doc_type"]
     fields: dict = ocr["extracted_fields"]
 
@@ -245,13 +254,23 @@ def _run_screening(image_path: str) -> dict:
     verification = verify_document(
         doc_type=doc_type,
         extracted_fields=fields,
-        ocr_text=ocr.get("raw_ocr_text", ""),
+        ocr_text=ocr["normalized_ocr_text"],
         tampering=tampering,
         metadata=metadata,
     )
 
     # Aggregate risk score (tamper contribution downweighted by provenance)
     score, level = _compute_risk_score(doc_type, checksum, tampering, metadata, tamper_weight=tw)
+
+    review_reasons = list(verification["red_flags"])
+    if not checksum.get("checksum_valid"):
+        review_reasons.append("The document number or check digits could not be validated.")
+    if effective_confidence < 0.5:
+        review_reasons.append("Text recognition confidence is limited.")
+    if any(label in ocr["raw_ocr_text"].upper() for label in ("SYNTHETIC", "SPECIMEN", "NOT VALID")):
+        review_reasons.append("The document contains a sample or specimen marking.")
+    if review_reasons and level == "LOW":
+        score, level = 30, "MEDIUM"
 
     return {
         "overall_risk_score": score,
@@ -268,6 +287,8 @@ def _run_screening(image_path: str) -> dict:
         "doc_type_classification": ocr.get("classification", {}),
         "verification": verification,
         "module_results": {
+            "screening_version": 2,
+            "review_reasons": review_reasons,
             "ocr": ocr,
             "checksum": checksum,
             "tampering": tampering,
@@ -371,7 +392,9 @@ def list_cases() -> list[dict]:
     """Return all past screenings in descending chronological order."""
     with SessionLocal() as session:
         rows = (
-            session.query(ScreeningCase)
+            session.query(ScreeningCase.case_id, ScreeningCase.document_type, ScreeningCase.created_at,
+                          ScreeningCase.risk_level, ScreeningCase.risk_score,
+                          func.json_extract(ScreeningCase.module_results, "$.screening_version").label("version"))
             .order_by(ScreeningCase.created_at.desc())
             .all()
         )
@@ -379,8 +402,8 @@ def list_cases() -> list[dict]:
             {
                 "case_id": row.case_id,
                 "document_type": row.document_type,
-                "risk_score": row.risk_score,
-                "risk_level": row.risk_level,
+                "risk_score": row.risk_score if row.version == 2 else None,
+                "risk_level": row.risk_level if row.version == 2 else "RESCREEN",
                 "timestamp": row.created_at.isoformat(),
             }
             for row in rows
@@ -394,11 +417,13 @@ def get_case(case_id: str) -> dict:
         row = session.get(ScreeningCase, case_id)
         if row is None:
             raise HTTPException(status_code=404, detail=f"Case {case_id!r} not found.")
+        modules = json.loads(row.module_results)
+        current = modules.get("screening_version") == 2
         return {
             "case_id": row.case_id,
             "document_type": row.document_type,
-            "overall_risk_score": row.risk_score,
-            "risk_level": row.risk_level,
+            "overall_risk_score": row.risk_score if current else None,
+            "risk_level": row.risk_level if current else "RESCREEN",
             "timestamp": row.created_at.isoformat(),
-            "module_results": json.loads(row.module_results),
+            "module_results": modules if current else {},
         }

@@ -2,3 +2,9 @@ Pillow>=9.0.0
 numpy>=1.21.0
 opencv-python>=4.5.0
 Faker>=13.0.0
+fastapi
+uvicorn
+sqlalchemy
+python-multipart
+pdf2image
+rapidocr-onnxruntime==1.4.4
